@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { UGConstructionSurveyData } from '../../types/survey';
-import { isAdminUser, isIEUser, getAuthHeaders } from '../../utils/accessControl';
+import { isAdminUser, isIEUser, getAuthHeaders, getIEDefaultStateId, isIEAllowedState } from '../../utils/accessControl';
 import SearchableSelect from '../Forms/SearchableSelect';
 import { machineApi } from '../Services/api';
 import { MachineDetailsResponse } from '../../types/machine';
@@ -57,7 +57,7 @@ function ConstructionPage() {
   const [states, setStates] = useState<StateData[]>([]);
   const [districts, setDistricts] = useState<District[]>([]);
   const [blocks, setBlocks] = useState<Block[]>([]);
-  const [selectedState, setSelectedState] = useState<string | null>(()=> IEUser ? '6' : null);
+  const [selectedState, setSelectedState] = useState<string | null>(()=> IEUser ? getIEDefaultStateId() : null);
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null);
   const [selectedBlock, setSelectedBlock] = useState<string | null>(null);
   const [globalsearch, setGlobalSearch] = useState<string>('');
@@ -188,15 +188,10 @@ function ConstructionPage() {
       const stateData = result.success ? result.data : [];
 
       if (IEUser) {
-        const filtered = stateData.filter(
-          (state: any) =>
-            String(state.state_id) === '6' ||
-            String(state.state_code) === '19'||
-            String(state.state_id) === '1'||String(state.state_code) === '35',
-        );
+        const filtered = stateData.filter((state: any) => isIEAllowedState(state));
         setStates(filtered);
         if (filtered.length > 0) {
-          setSelectedState('6');
+          setSelectedState(getIEDefaultStateId());
         }
       } else {
         setStates(stateData);
@@ -407,7 +402,7 @@ function ConstructionPage() {
     );
 
     setcords(cords);
-    setSelectedState(state_id || (IEUser ? '6' : null));
+    setSelectedState(state_id || (IEUser ? getIEDefaultStateId() : null));
     setSelectedDistrict(district_id);
     setSelectedBlock(block_id);
     setSelectedStatus(
@@ -487,7 +482,7 @@ function ConstructionPage() {
   };
 
   const clearFilters = () => {
-    setSelectedState(IEUser ? '6' : null);
+    setSelectedState(IEUser ? getIEDefaultStateId() : null);
     setSelectedDistrict(null);
     setSelectedBlock(null);
     setSelectedConnection(null);

@@ -15,6 +15,13 @@ import InstallationProgress from '../Charts/InstallationProgress';
 import PoleTrackingTable from '../Chat/PoleTrackingTable';
 import SurveyorPerformance from '../Chat/SurveyorPerformance';
 import BottleneckAnalysis from '../Charts/BottleneckAnalysis';
+import {
+  hasIEAerialAccess,
+  isIEUser,
+  getIEDefaultStateId,
+  getIEDefaultStateCode,
+  isIEAllowedState,
+} from '../../utils/accessControl';
 import {StatsCard} from '../Chat/StatsCard';
 import SearchableSelect from '../Forms/SearchableSelect';
 
@@ -31,11 +38,17 @@ const formatAvgDistanceM = (distanceKm: number, count: number) => {
 };
 
 export default function AerialDashboard() {
-  const [selectedState, setSelectedState] = useState<string>('');
+  const hideBottleneck = hasIEAerialAccess();
+  const ieUser = isIEUser();
+  const [selectedState, setSelectedState] = useState<string>(() =>
+    ieUser ? getIEDefaultStateId() : '',
+  );
   const [selectedDistrict, setSelectedDistrict] = useState<string>('');
   const [selectedBlock, setSelectedBlock] = useState<string>('');
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
-  const [selectedStateCode, setSelectedStateCode] = useState<string | ''>('');
+  const [selectedStateCode, setSelectedStateCode] = useState<string | ''>(() =>
+    ieUser ? getIEDefaultStateCode() : '',
+  );
   const [selectedDistrictCode, setSelectedDistrictCode] = useState<string | ''>(
     '',
   );
@@ -206,7 +219,11 @@ export default function AerialDashboard() {
     setLoadingStates(true);
     try {
       const data = await getStateData();
-      setStates(data || []);
+      setStates(
+        ieUser
+          ? (data || []).filter((state: any) => isIEAllowedState(state))
+          : data || [],
+      );
     } catch (error) {
       console.error('Error fetching states:', error);
     } finally {
@@ -285,7 +302,8 @@ export default function AerialDashboard() {
   };
 
   const handleReset = () => {
-    setSelectedState('');
+    setSelectedState(ieUser ? getIEDefaultStateId() : '');
+    setSelectedStateCode(ieUser ? getIEDefaultStateCode() : '');
     setSelectedDistrict('');
     setSelectedBlock('');
     setSelectedPeriod('all');
@@ -455,14 +473,14 @@ export default function AerialDashboard() {
                   />
                 </div>
 
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+                <div className={`grid grid-cols-1 gap-5 ${hideBottleneck ? '' : 'xl:grid-cols-2'}`}>
                   <SurveyorPerformance
                   state={selectedState}
                   district={selectedDistrict}
                   block={selectedBlock}
                   formDate={getDateRange().from_date}
                   toDate={getDateRange().to_date} />
-                  <BottleneckAnalysis />
+                  {!hideBottleneck && <BottleneckAnalysis />}
                 </div>
               </div>
             </main>

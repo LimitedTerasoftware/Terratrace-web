@@ -6,6 +6,7 @@ import Button from '../ui/Button';
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import { isIEUser } from '../../../utils/accessControl';
 
 interface FormErrors {
   email?: string;
@@ -69,7 +70,7 @@ const LoginForm: React.FC = () => {
         });
 
         // Redirect to /dashboard
-        if(email.toLocaleLowerCase() == 'ie@terasoftware.com'){
+        if(isIEUser()){
           navigate('/dashboards/construction-dashboard')
         }else if(email.toLocaleLowerCase() == 'vijaykumar.d@amilionn.com'){
           navigate('/construction')

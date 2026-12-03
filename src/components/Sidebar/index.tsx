@@ -12,6 +12,7 @@ import {
   hasInvOnlyAccess,
   hasViewOnlyAccess,
   isIEUser,
+  hasIEAerialAccess,
   hasInstallationAccess,
   isNGUser,
   canAccessConstruction,
@@ -75,6 +76,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar }) => {
   const viewOnly = hasViewOnlyAccess();
   const InvOnly = hasInvOnlyAccess();
   const ieUser = isIEUser();
+  const ieAerialAccess = hasIEAerialAccess();
   const ngUser = isNGUser();
   const constructionUser = hasConstructionAccess();
   const adminUser = isAdminUser();
@@ -233,6 +235,59 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar }) => {
                     )}
                   </NavLink>
                 </li>
+                {ieAerialAccess && (
+                  <>
+                    <li>
+                      <NavLink
+                        to="/dashboards/aerial-dashboard"
+                        className={`
+                          flex items-center py-2 ${isOpen ? 'px-3 gap-4' : 'px-2 gap-0'} rounded-lg
+                          transition-colors duration-200 text-bodydark1
+                          ${
+                            pathname.includes('aerial-dashboard')
+                              ? 'bg-graydark dark:bg-meta-4'
+                              : 'hover:bg-graydark dark:hover:bg-meta-4'
+                          }
+                          ${!isOpen ? 'w-[44px] justify-center' : ''}
+                        `}
+                      >
+                        <div className="min-w-[20px] flex justify-center">
+                          <MapPinHouse className="w-5 h-5" />
+                        </div>
+                        {isOpen && (
+                          <span className="whitespace-nowrap">
+                            Aerial Dashboard
+                          </span>
+                        )}
+                      </NavLink>
+                    </li>
+                    <li>
+                      <NavLink
+                        to="/aerial-list"
+                        className={`
+                          flex items-center py-2 ${isOpen ? 'px-3 gap-4' : 'px-2 gap-0'} rounded-lg
+                          transition-colors duration-200 text-bodydark1
+                          ${
+                            pathname.includes('aerial-list')
+                              ? 'bg-graydark dark:bg-meta-4'
+                              : 'hover:bg-graydark dark:hover:bg-meta-4'
+                          }
+                          ${!isOpen ? 'w-[44px] justify-center' : ''}
+                        `}
+                      >
+                        <div className="min-w-[20px] flex justify-center">
+                          <MapPinHouse className="w-5 h-5" />
+                        </div>
+                        {isOpen && (
+                          <span className="whitespace-nowrap">
+                            Aerial List
+                          </span>
+                        )}
+                      </NavLink>
+                    </li>
+                  </>
+                )}
+                {!ieAerialAccess && (
                 <li>
                   <NavLink
                     to="/smart-inventory"
@@ -254,6 +309,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar }) => {
                     )}
                   </NavLink>
                 </li>
+                )}
               </>
             ): constructionUser?(
               <>

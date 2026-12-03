@@ -26,7 +26,10 @@ const constructionAccessEmails = ["vijaykumar.d@amilionn.com"];
 const RESTRICTED_FILE_OPS_EMAIL = "survey@terasoftware.com";
 
 // IE user with limited sidebar access (Survey, GIS Inventory, Route Planning only)
-const IE_USER_EMAIL = "ie@terasoftware.com";
+const IE_USER_EMAILS = ["ie@terasoftware.com", "ncc@terasoftware.com"];
+
+// IE-type users who additionally get Aerial (Aerial Dashboard + Aerial List) access
+const IE_AERIAL_ACCESS_EMAILS = ["ncc@terasoftware.com"];
 
 // NG user with extremely limited sidebar access (Survey ONLY)
 const NG_USER_EMAIL = "ng@terasoftware.com";
@@ -130,7 +133,63 @@ export const canAccessFileOperations = (): boolean => {
 export const isIEUser = (): boolean => {
   const user = getUser();
   const email = user?.email?.toLowerCase();
-  return email === IE_USER_EMAIL.toLowerCase();
+  return IE_USER_EMAILS.includes(email ?? "");
+};
+
+/**
+ * Check if IE user also has Aerial access (Aerial Dashboard + Aerial List)
+ */
+export const hasIEAerialAccess = (): boolean => {
+  const user = getUser();
+  const email = user?.email?.toLowerCase();
+  return IE_AERIAL_ACCESS_EMAILS.includes(email ?? "");
+};
+
+// Per-IE-user state config: default state + the states they may pick from
+type IEStateRef = { state_id: string; state_code: string };
+const IE_STATE_CONFIG: Record<string, { default: IEStateRef; allowed: IEStateRef[] }> = {
+  "ie@terasoftware.com": {
+    default: { state_id: "6", state_code: "19" },
+    allowed: [
+      { state_id: "6", state_code: "19" },
+      { state_id: "1", state_code: "35" },
+    ],
+  },
+  "ncc@terasoftware.com": {
+    default: { state_id: "5", state_code: "13" },
+    allowed: [{ state_id: "5", state_code: "13" }],
+  },
+};
+
+const getIEStateConfig = () => {
+  const email = getUser()?.email?.toLowerCase() ?? "";
+  return IE_STATE_CONFIG[email] ?? null;
+};
+
+/** Default state_id for the logged-in IE user ('' if not an IE user) */
+export const getIEDefaultStateId = (): string =>
+  getIEStateConfig()?.default.state_id ?? "";
+
+/** Default state_code for the logged-in IE user ('' if not an IE user) */
+export const getIEDefaultStateCode = (): string =>
+  getIEStateConfig()?.default.state_code ?? "";
+
+/**
+ * Whether a state is visible to the logged-in IE user.
+ * defaultOnly = true limits it to the user's default state.
+ */
+export const isIEAllowedState = (
+  state: { state_id: unknown; state_code: unknown },
+  defaultOnly = false,
+): boolean => {
+  const config = getIEStateConfig();
+  if (!config) return true;
+  const list = defaultOnly ? [config.default] : config.allowed;
+  return list.some(
+    (s) =>
+      String(state.state_id) === s.state_id ||
+      String(state.state_code) === s.state_code,
+  );
 };
 
 /**

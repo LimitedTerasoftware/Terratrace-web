@@ -19,7 +19,7 @@ import {
   FileDown,
 } from 'lucide-react';
 import { StateData, District, Block } from '../../types/survey';
-import { getAuthHeaders, isIEUser } from '../../utils/accessControl';
+import { getAuthHeaders, isIEUser, getIEDefaultStateId, isIEAllowedState } from '../../utils/accessControl';
 import SearchableSelect from '../Forms/SearchableSelect';
 import { machineApi } from '../Services/api';
 import { MachineDetailsResponse } from '../../types/machine';
@@ -539,7 +539,7 @@ function PaymentsPage() {
   >([]);
 
   const [selectedState, setSelectedState] = useState<string | null>(
-    () => searchParams.get('state_id') || (IEUser ? '6' : null),
+    () => searchParams.get('state_id') || (IEUser ? getIEDefaultStateId() : null),
   );
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(
     () => searchParams.get('district_id'),
@@ -626,13 +626,7 @@ function PaymentsPage() {
       const stateData = result.success ? result.data : [];
       if (IEUser) {
         setStates(
-          stateData.filter(
-            (state: any) =>
-              String(state.state_id) === '6' ||
-              String(state.state_code) === '19' ||
-              String(state.state_id) === '1' ||
-              String(state.state_code) === '35',
-          ),
+          stateData.filter((state: any) => isIEAllowedState(state)),
         );
       } else {
         setStates(stateData);
@@ -989,7 +983,7 @@ function PaymentsPage() {
   };
 
   const clearFilters = () => {
-    setSelectedState(IEUser ? '6' : null);
+    setSelectedState(IEUser ? getIEDefaultStateId() : null);
     setSelectedDistrict(null);
     setSelectedBlock(null);
     setSelectedConnection(null);

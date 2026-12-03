@@ -1210,7 +1210,7 @@ export const getPoleDashboard = async (params: {
       ? `${TraceBASEURL}/get-pole-dashboard?${queryString}`
       : `${TraceBASEURL}/get-pole-dashboard`;
 
-    const response = await fetch(url);
+    const response = await fetch(url, { headers: getAuthHeaders() });
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
     }

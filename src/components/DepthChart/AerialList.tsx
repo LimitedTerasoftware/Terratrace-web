@@ -18,7 +18,13 @@ import {
   Ruler,
 } from 'lucide-react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { getAuthHeaders, isAdminUser } from '../../utils/accessControl';
+import {
+  getAuthHeaders,
+  isAdminUser,
+  isIEUser,
+  getIEDefaultStateId,
+  isIEAllowedState,
+} from '../../utils/accessControl';
 import { getPoleDashboard } from '../Services/api';
 import SearchableSelect from '../Forms/SearchableSelect';
 import { StatsCard } from '../Chat/StatsCard';
@@ -49,10 +55,13 @@ const formatAvgDistanceM = (distanceKm: number, count: number) => {
 
 function AerialListPage() {
   const AdminAcess = isAdminUser();
+  const IEUser = isIEUser();
   const [states, setStates] = useState<StateData[]>([]);
   const [districts, setDistricts] = useState<District[]>([]);
   const [blocks, setBlocks] = useState<Block[]>([]);
-  const [selectedState, setSelectedState] = useState<string | null>(null);
+  const [selectedState, setSelectedState] = useState<string | null>(() =>
+    IEUser ? getIEDefaultStateId() : null,
+  );
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null);
   const [selectedBlock, setSelectedBlock] = useState<string | null>(null);
   const [globalsearch, setGlobalSearch] = useState<string>('');
@@ -279,7 +288,12 @@ function AerialListPage() {
       const response = await fetch(`${TraceBASEURL}/states`, { headers: getAuthHeaders() });
       if (!response.ok) throw new Error('Failed to fetch states');
       const result: StatesResponse = await response.json();
-      setStates(result.success ? result.data : []);
+      const stateData = result.success ? result.data : [];
+      setStates(
+        IEUser
+          ? stateData.filter((state: any) => isIEAllowedState(state))
+          : stateData,
+      );
     } catch (error) {
       console.error('Error fetching states:', error);
     } finally {
@@ -391,7 +405,7 @@ function AerialListPage() {
     const worktype = searchParams.get('worktype') || '';
     const tab = searchParams.get('tab') || 'Aerial';
 
-    setSelectedState(state_id);
+    setSelectedState(state_id || (IEUser ? getIEDefaultStateId() : null));
     setSelectedDistrict(district_id);
     setSelectedBlock(block_id);
     setSelectedConnection(link);
@@ -466,7 +480,7 @@ function AerialListPage() {
   };
 
   const clearFilters = () => {
-    setSelectedState(null);
+    setSelectedState(IEUser ? getIEDefaultStateId() : null);
     setSelectedDistrict(null);
     setSelectedBlock(null);
     setSelectedConnection(null);

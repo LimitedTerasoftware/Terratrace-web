@@ -15,7 +15,7 @@ import { machineApi } from '../Services/api';
 import axios from 'axios';
 import { UGConstructionSurveyData } from '../../types/survey';
 import { Wrapper } from '@googlemaps/react-wrapper';
-import { isIEUser ,getAuthHeaders} from '../../utils/accessControl';
+import { isIEUser, getAuthHeaders, getIEDefaultStateId } from '../../utils/accessControl';
 import { ToastContainer } from 'react-toastify';
 
 const TraceBASEURL = import.meta.env.VITE_TraceAPI_URL;
@@ -64,7 +64,7 @@ export default function NewConstructionDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedState, setSelectedState] = useState<string>(() =>
-    isIEUser() ? '6' : '',
+    isIEUser() ? getIEDefaultStateId() : '',
   );
   const [selectedDistrict, setSelectedDistrict] = useState<string>('');
   const [selectedBlock, setSelectedBlock] = useState<string>('');
@@ -341,7 +341,7 @@ export default function NewConstructionDashboard() {
   };
 
   const handleReset = () => {
-    setSelectedState(isIEUser() ? '6' :'');
+    setSelectedState(isIEUser() ? getIEDefaultStateId() : '');
     setSelectedDistrict('');
     setSelectedVendor('');
     setSelectedBlock('');

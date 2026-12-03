@@ -21,7 +21,7 @@ import {
 import axios from 'axios';
 import { Machine } from '../../types/machine';
 import { getMachineOptions } from '../Services/api';
-import { getAuthHeaders, isIEUser } from '../../utils/accessControl';
+import { getAuthHeaders, isIEUser, getIEDefaultStateId, isIEAllowedState } from '../../utils/accessControl';
 import SearchableSelect from '../Forms/SearchableSelect';
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
@@ -70,7 +70,7 @@ function LiveTrack() {
   const [districts, setDistricts] = useState<District[]>([]);
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [selectedState, setSelectedState] = useState<string | null>(() =>
-    ieUser ? '6' : null,
+    ieUser ? getIEDefaultStateId() : null,
   );
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null);
   const [selectedBlock, setSelectedBlock] = useState<string | null>(null);
@@ -139,11 +139,7 @@ function LiveTrack() {
       const data = result.success ? result.data : [];
       setStates(
         ieUser
-          ? data.filter(
-              (state: any) =>
-                String(state.state_id) === '6' ||
-                String(state.state_code) === '19',
-            )
+          ? data.filter((state: any) => isIEAllowedState(state, true))
           : data,
       );
     } catch (error) {
@@ -315,7 +311,7 @@ function LiveTrack() {
     return null;
   };
   const clearFilters = () => {
-    setSelectedState(ieUser ? '6' : null);
+    setSelectedState(ieUser ? getIEDefaultStateId() : null);
     setSelectedDistrict(null);
     setSelectedBlock(null);
   };

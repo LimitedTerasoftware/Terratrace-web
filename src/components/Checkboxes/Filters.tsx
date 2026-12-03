@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { getStateData, getDistrictData, getBlockData, machineApi } from '../Services/api';
 import { Block, District, StateData } from '../../types/survey';
 import { MachineDetailsResponse } from '../../types/machine';
-import { isIEUser } from '../../utils/accessControl';
+import { isIEUser, isIEAllowedState } from '../../utils/accessControl';
 import { Download } from 'lucide-react';
 import SearchableSelect from '../Forms/SearchableSelect';
 
@@ -98,12 +98,7 @@ export default function Filters({
       const data = await getStateData();
       setStates(
         ieUser
-          ? data.filter(
-              (state:any) =>
-                String(state.state_id) === '6' ||
-                String(state.state_code) === '19' ||
-                String(state.state_id) === '1'||String(state.state_code) === '35',
-            )
+          ? data.filter((state: any) => isIEAllowedState(state))
           : data || [],);
     } catch (error) {
       console.error('Error fetching states:', error);
