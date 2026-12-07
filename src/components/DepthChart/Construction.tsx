@@ -139,6 +139,17 @@ function ConstructionPage() {
     { value: 'Protection', label: 'Protection' },
   ];
 
+  const acceptedLinksWorkTypeOptions = [
+    { value: 'New Construction', label: 'New Construction' },
+    { value: 'Rectification', label: 'Rectification' },
+    { value: 'null', label: 'Null' },
+  ];
+
+  const getWorkTypeOptions = (tab: string) =>
+    tab === 'AcceptedLinks' ? acceptedLinksWorkTypeOptions : workTypeOptions;
+
+  const activeWorkTypeOptions = getWorkTypeOptions(activeTab);
+
   const ConstructionHeader = () => {
     return (
       <header className="bg-white shadow-sm border-b border-gray-200 px-7 py-2">
@@ -504,13 +515,17 @@ function ConstructionPage() {
 
   const handleTabChange = (tab: 'UG' | 'AcceptedLinks') => {
     setActiveTab(tab);
+    const allowedWorkTypes = getWorkTypeOptions(tab).map((o) => o.value);
+    let nextWorktype = worktype.filter((w) => allowedWorkTypes.includes(w));
+    if (tab === 'AcceptedLinks') nextWorktype = nextWorktype.slice(0, 1);
+    setworktype(nextWorktype);
     handleFilterChange(
       selectedState,
       selectedDistrict,
       selectedBlock,
       selectedConnection,
       selectedStatus,
-      worktype,
+      nextWorktype,
       fromdate,
       todate,
       globalsearch,
@@ -669,6 +684,12 @@ function ConstructionPage() {
     const updated = worktype.includes(value)
       ? worktype.filter((w) => w !== value)
       : [...worktype, value];
+    applyWorkType(updated);
+  };
+  const handleWorkTypeSingleChange = (value: string) => {
+    applyWorkType(value ? [value] : []);
+  };
+  const applyWorkType = (updated: string[]) => {
     setworktype(updated);
     handleFilterChange(
       selectedState,
@@ -1230,8 +1251,17 @@ function ConstructionPage() {
 
           {/* Second Row - Search and Excel Export */}
           {/* <div className="flex flex-wrap items-center gap-3"> */}
+            {activeTab === 'AcceptedLinks' && !IEUser && (
+                <div className="relative flex-1 min-w-0 sm:flex-none sm:w-44">
+                  <SearchableSelect
+                    value={worktype[0] || ''}
+                    onChange={handleWorkTypeSingleChange}
+                    options={acceptedLinksWorkTypeOptions}
+                    placeholder="All Work Type"
+                  />
+                </div>
+            )}
             {activeTab === 'UG' && !IEUser && (
-              <>
                 <div
                   className="relative flex-1 min-w-0 sm:flex-none sm:w-44"
                   ref={workTypeDropdownRef}
@@ -1247,7 +1277,7 @@ function ConstructionPage() {
                         : worktype
                             .map(
                               (value) =>
-                                workTypeOptions.find(
+                                activeWorkTypeOptions.find(
                                   (option) => option.value === value,
                                 )?.label ?? value,
                             )
@@ -1269,7 +1299,7 @@ function ConstructionPage() {
                   </button>
                   {workTypeDropdownOpen && (
                     <div className="absolute z-20 mt-1 w-full bg-white border border-gray-300 rounded-md shadow-lg dark:bg-gray-700 dark:border-gray-600">
-                      {workTypeOptions.map((option) => (
+                      {activeWorkTypeOptions.map((option) => (
                         <label
                           key={option.value}
                           className="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-600 dark:text-white"
@@ -1286,6 +1316,9 @@ function ConstructionPage() {
                     </div>
                   )}
                 </div>
+            )}
+            {activeTab === 'UG' && !IEUser && (
+              <>
                 <div className="relative flex-1 min-w-0 sm:flex-none sm:w-36">
                   <SearchableSelect
                     value={constType !== '' ? constType : ''}
@@ -1491,6 +1524,7 @@ function ConstructionPage() {
               ofcStatus={ofcStatus}
               qcFilters={qcFilters}
               cableType={cableType}
+              workType={worktype}
               onSummaryChange={setAcceptedLinksSummary}
               excel={excel}
               onExcel={() => setExcel(false)}

@@ -53,6 +53,7 @@ interface AcceptedLinkRow {
   route_indicator_status:string,
   link_status:string,
   cable_type?: string | null;
+  workType?: string | null;
 }
 
 interface AcceptedLinksSummary {
@@ -118,6 +119,7 @@ interface AcceptedLinksProps {
   ofcStatus?: string;
   qcFilters?: QcStatusFilters;
   cableType?: string;
+  workType?: string[];
   onSummaryChange?: (summary: AcceptedLinksSummary | null) => void;
   excel?: boolean;
   onExcel?: () => void;
@@ -181,6 +183,7 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
   ofcStatus,
   qcFilters = EMPTY_QC_FILTERS,
   cableType,
+  workType = [],
   onSummaryChange,
   excel,
   onExcel,
@@ -209,6 +212,7 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
   const [qcUpdating, setQcUpdating] = useState<string | null>(null);
   const [cableTypeUpdatingId, setCableTypeUpdatingId] = useState<number | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const workTypeKey = workType.join(',');
   const [expandedFirmIds, setExpandedFirmIds] = useState<Set<number>>(new Set());
 
   const toggleFirmExpand = (id: number) => {
@@ -240,6 +244,7 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
         if (tdStatus) params.td_status = tdStatus;
         if (ofcStatus) params.ofc_status = ofcStatus;
         if (cableType) params.cable_type = cableType;
+        if (workType.length > 0) params.workType = workType.join(',');
         QC_STATUS_KEYS.forEach((key) => {
           if (qcFilters[key]) params[key] = qcFilters[key];
         });
@@ -289,6 +294,7 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
     ofcStatus,
     qcFilters,
     cableType,
+    workTypeKey,
     filtersReady,
     page,
     perPage,
@@ -297,7 +303,7 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
 
   useEffect(() => {
     setPage(1);
-  }, [selectedState, selectedDistrict, selectedBlock, selectedvendor,globalsearch, tdStatus, ofcStatus, qcFilters, cableType]);
+  }, [selectedState, selectedDistrict, selectedBlock, selectedvendor,globalsearch, tdStatus, ofcStatus, qcFilters, cableType, workTypeKey]);
 
   const startEdit = (row: AcceptedLinkRow) => {
     setEditingId(row.id);
@@ -561,6 +567,7 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
       if (tdStatus) params.td_status = tdStatus;
       if (ofcStatus) params.ofc_status = ofcStatus;
       if (cableType) params.cable_type = cableType;
+        if (workType.length > 0) params.workType = workType.join(',');
       QC_STATUS_KEYS.forEach((key) => {
         if (qcFilters[key]) params[key] = qcFilters[key];
       });
@@ -586,6 +593,7 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
         'Block',
         'Link Name',
         'Cable Type',
+        'Work Type',
         'Survey Count',
         'BOQ Distance (m)',
         'T&D Distance (m)',
@@ -612,6 +620,7 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
         row.block_name,
         row.link_name,
         row.cable_type || '-',
+        row.workType || '-',
         row.survey_count,
         row.actual_distance_meters != null
           ? row.actual_distance_meters.toFixed(2)
@@ -667,6 +676,7 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
       if (tdStatus) params.td_status = tdStatus;
       if (ofcStatus) params.ofc_status = ofcStatus;
       if (cableType) params.cable_type = cableType;
+        if (workType.length > 0) params.workType = workType.join(',');
       QC_STATUS_KEYS.forEach((key) => {
         if (qcFilters[key]) params[key] = qcFilters[key];
       });
@@ -782,6 +792,7 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
         row.block_name || '-',
         row.firm_names || '-',
         row.link_name || '-',
+        row.workType || '-',
         row.actual_distance_meters != null ? row.actual_distance_meters.toFixed(2) : '-',
         (row.total_distance_meters ?? 0).toFixed(2),
         row.otdr_length ? Number(row.otdr_length).toFixed(2) : '-',
@@ -792,7 +803,7 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
 
       autoTable(doc, {
         startY: yPos,
-        head: [['#', 'State', 'District', 'Block','Vendor', 'Link (Start TO End)', 'BOQ Distance(mt)', 'T&D Distance(mt)', 'OTDR Distance(mt)', 'OFC Distance(mt)', 'JointChamberCount', 'RouteIndicator Count']],
+        head: [['#', 'State', 'District', 'Block','Vendor', 'Link (Start TO End)', 'Work Type', 'BOQ Distance(mt)', 'T&D Distance(mt)', 'OTDR Distance(mt)', 'OFC Distance(mt)', 'JointChamberCount', 'RouteIndicator Count']],
         body: tableRows,
         theme: 'grid',
         styles: {
@@ -820,6 +831,8 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
           8: { halign: 'center' },
           9: { halign: 'center' },
           10: { halign: 'center' },
+          11: { halign: 'center' },
+          12: { halign: 'center' },
         },
         didDrawPage: (hookData) => {
           const pg = hookData.pageNumber;
@@ -958,6 +971,16 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
           </select>
         );
       },
+    },
+    {
+      name: 'Work Type',
+      selector: (row) => row.workType || '',
+      sortable: true,
+      wrap: true,
+      minWidth: '160px',
+      cell: (row) => (
+        <span title={row.workType || '-'}>{row.workType || '-'}</span>
+      ),
     },
     {
       name: 'Survey Count',
