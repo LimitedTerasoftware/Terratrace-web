@@ -39,6 +39,9 @@ interface GPInstallationDetail {
   sfp_10g_40: any; // Changed from sfp_10g
   sfp_1g_10: any;  // Changed from sfp_1g
   sfp_10g_10: any; // Added - was missing
+  sfp_100g_40?: any;
+  sfp_100g_80?: any;
+  sfp_10g_80?: any;
   power_system_with_mppt: string;
   power_system_with_out_mppt: string;
   mppt_solar_1kw: any; // Can be string (object) or array
@@ -588,7 +591,25 @@ const GPInstallationDetailView = () => {
                   <NoData label="SFP 10G/10" value = "SFP 10G/10 Not Available"/>
 
                 )}
-                {!detail.sfp_10g_40 && !detail.sfp_1g_10 && !detail.sfp_10g_10 && (
+                {([
+                  ['sfp_100g_40', 'SFP 100G/40'],
+                  ['sfp_100g_80', 'SFP 100G/80'],
+                  ['sfp_10g_80', 'SFP 10G/80'],
+                ] as const).map(([key, label]) => {
+                  const value = detail[key];
+                  const hasData =
+                    value != null &&
+                    value !== '' &&
+                    value !== '[]' &&
+                    !(Array.isArray(value) && value.length === 0);
+                  return hasData ? (
+                    <EquipmentDetails key={key} equipmentData={value} title={label} />
+                  ) : (
+                    <NoData key={key} label={label} value={`${label} Not Available`} />
+                  );
+                })}
+                {!detail.sfp_10g_40 && !detail.sfp_1g_10 && !detail.sfp_10g_10 &&
+                  !detail.sfp_100g_40 && !detail.sfp_100g_80 && !detail.sfp_10g_80 && (
                   <div className="text-center py-8 text-gray-400">
                     <Cable className="h-8 w-8 mx-auto mb-2 opacity-50" />
                     <p className="text-sm">No network components data available</p>

@@ -286,7 +286,7 @@ const buildMarkers = (
           eventType: event.eventType,
           surveyId: event.survey_id,
           indexId: event.order_index,
-          workType: event.work_type ?? null,
+          workType: event.work_type?.trim() || null,
           ...(event.eventType === 'DEPTH' && {
             depthMeters: event.depthMeters ?? null,
           }),
@@ -311,7 +311,7 @@ const buildMarkers = (
                 eventType: `JOINTCHAMBER_${key.slice(-1)}`,
                 surveyId: event.survey_id,
                 indexId: event.order_index,
-                workType: event.work_type ?? null,
+                workType: event.work_type?.trim() || null,
                 parentId: event.id,
                 pointKey: key,
               });
@@ -360,8 +360,11 @@ const INTEGRATED_GP_COLOR = '#16A34A';
 const CONSTRUCTION_PATH_COLOR = '#9C27B0';
 const RECTIFICATION_PATH_COLOR = '#854419';
 
+const isRectification = (workType: string | null | undefined) =>
+  workType?.trim().toLowerCase() === 'rectification';
+
 const getPathColor = (workType: string | null) =>
-  workType === 'Rectification' ? RECTIFICATION_PATH_COLOR : CONSTRUCTION_PATH_COLOR;
+  isRectification(workType) ? RECTIFICATION_PATH_COLOR : CONSTRUCTION_PATH_COLOR;
 
 type MarkerShape = 'circle' | 'square' | 'triangle' | 'diamond';
 
@@ -1340,7 +1343,7 @@ const UGProgressMapComp: React.FC<UGProgressMapCompProps> = ({
                 />
                 <span className="flex-1 truncate">Construction Path</span>
               </label>
-              {eventRoutePaths.some((entry) => entry.workType === 'Rectification') && (
+              {eventRoutePaths.some((entry) => isRectification(entry.workType)) && (
                 <label className="mt-1 flex cursor-pointer items-center gap-2 text-gray-500">
                   <span className="w-[13px]" />
                   <span

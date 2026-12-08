@@ -35,6 +35,9 @@ interface GPInstallationData {
   sfp_10g_40: any;
   sfp_1g_10: any;
   sfp_10g_10: any;
+  sfp_100g_40?: any;
+  sfp_100g_80?: any;
+  sfp_10g_80?: any;
   power_system_with_mppt: string;
   power_system_with_out_mppt: string;
   mppt_solar_1kw: string;
@@ -113,6 +116,20 @@ interface RFMSFiltersItem {
   };
 }
 
+const EXTRA_SFP_FIELDS = [
+  { key: 'sfp_100g_40', label: 'SFP 100G/40' },
+  { key: 'sfp_100g_80', label: 'SFP 100G/80' },
+  { key: 'sfp_10g_80', label: 'SFP 10G/80' },
+] as const;
+
+type ExtraSfpKey = (typeof EXTRA_SFP_FIELDS)[number]['key'];
+
+const emptyExtraSfp = (): Record<ExtraSfpKey, SFPItem[]> => ({
+  sfp_100g_40: [],
+  sfp_100g_80: [],
+  sfp_10g_80: [],
+});
+
 const BASEURL = import.meta.env.VITE_TraceAPI_URL;
 const ViteBASEURL = import.meta.env.VITE_API_BASE;
 const ImgbaseUrl = import.meta.env.VITE_Image_URL;
@@ -183,6 +200,13 @@ const GPInstallationEdit = () => {
   const [sfp10g, setSfp10g] = useState<SFPItem[]>([]);
   const [sfp1g, setSfp1g] = useState<SFPItem[]>([]);
   const [sfp100g, setSfp100g] = useState<SFPItem[]>([]);
+  const [extraSfp, setExtraSfp] =
+    useState<Record<ExtraSfpKey, SFPItem[]>>(emptyExtraSfp);
+  const extraSfpFileInput = useRef<HTMLInputElement>(null);
+  const [extraSfpPhotoTarget, setExtraSfpPhotoTarget] = useState<{
+    key: ExtraSfpKey;
+    index: number;
+  } | null>(null);
   const [equipmentPhotos, setEquipmentPhotos] = useState<string[]>([]);
 
   // Power Systems
@@ -324,6 +348,12 @@ const GPInstallationEdit = () => {
 
     const sfp100gData = p('sfp_10g_10');
     if (sfp100gData) setSfp100g(toArray(sfp100gData));
+
+    const extra = emptyExtraSfp();
+    EXTRA_SFP_FIELDS.forEach(({ key }) => {
+      extra[key] = toArray(p(key));
+    });
+    setExtraSfp(extra);
 
     const withMppt = p('power_system_with_mppt');
     if (withMppt) setPowerSystemWithMppt(normalizePowerSystemItems(withMppt));
@@ -531,6 +561,10 @@ const GPInstallationEdit = () => {
       const finalSFP10G = await processSFPPhotos(sfp10g);
       const finalSFP1G = await processSFPPhotos(sfp1g);
       const finalSFP100G = await processSFPPhotos(sfp100g);
+      const finalExtraSfp = emptyExtraSfp();
+      for (const { key } of EXTRA_SFP_FIELDS) {
+        finalExtraSfp[key] = await processSFPPhotos(extraSfp[key]);
+      }
 
       const finalPowerSystemWithMppt =
         await processEquipmentPhotos(powerSystemWithMppt);
@@ -571,6 +605,7 @@ const GPInstallationEdit = () => {
         sfp_10g_40: finalSFP10G,
         sfp_1g_10: finalSFP1G,
         sfp_10g_10: finalSFP100G,
+        ...finalExtraSfp,
         RFMS_FILTERS: finalRfmsFilters,
         power_system_with_mppt: finalPowerSystemWithMppt,
         power_system_with_out_mppt: finalPowerSystemWithoutMppt,
@@ -689,6 +724,60 @@ const GPInstallationEdit = () => {
       updated[index] = { ...updated[index], [field]: value };
       setSfp100g(updated);
     }
+  };
+
+  const updateExtraSfp = (
+    key: ExtraSfpKey,
+    updater: (items: SFPItem[]) => SFPItem[],
+  ) => {
+    setExtraSfp((prev) => ({ ...prev, [key]: updater(prev[key]) }));
+  };
+
+  const handleExtraSfpChange = (
+    key: ExtraSfpKey,
+    index: number,
+    field: keyof SFPItem,
+    value: string,
+  ) => {
+    updateExtraSfp(key, (items) =>
+      items.map((item, i) => (i === index ? { ...item, [field]: value } : item)),
+    );
+  };
+
+  const addExtraSfpItem = (key: ExtraSfpKey) => {
+    updateExtraSfp(key, (items) => [
+      ...items,
+      { make: '', serial_no: '', count: '', photo: '' },
+    ]);
+  };
+
+  const removeExtraSfpItem = (key: ExtraSfpKey, index: number) => {
+    updateExtraSfp(key, (items) => items.filter((_, i) => i !== index));
+  };
+
+  const triggerExtraSfpPhotoUpload = (key: ExtraSfpKey, index: number) => {
+    setExtraSfpPhotoTarget({ key, index });
+    extraSfpFileInput.current?.click();
+  };
+
+  const handleExtraSfpPhotoUpload = (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    const target = extraSfpPhotoTarget;
+    if (!file || !target) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      handleExtraSfpChange(
+        target.key,
+        target.index,
+        'photo',
+        e.target?.result as string,
+      );
+      setExtraSfpPhotoTarget(null);
+    };
+    reader.readAsDataURL(file);
+    event.target.value = '';
   };
 
   const handleContactChange = (
@@ -2527,6 +2616,118 @@ const GPInstallationEdit = () => {
               )}
             </div>
 
+            {EXTRA_SFP_FIELDS.map(({ key, label }) => (
+              <div key={key} className="border-t border-gray-200 pt-8">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold text-gray-900">
+                    {label} Components
+                  </h3>
+                  <button
+                    onClick={() => addExtraSfpItem(key)}
+                    className="px-3 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2 text-sm"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add Item
+                  </button>
+                </div>
+
+                {extraSfp[key].length === 0 ? (
+                  <div className="text-center py-8 text-gray-500 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
+                    <p>No {label} items configured.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {extraSfp[key].map((item, index) => (
+                      <div
+                        key={index}
+                        className="border border-gray-200 rounded-lg p-4 bg-gray-50"
+                      >
+                        <div className="flex items-center justify-between mb-3">
+                          <span className="font-medium text-gray-700">
+                            {label} Item {index + 1}
+                          </span>
+                          <button
+                            onClick={() => removeExtraSfpItem(key, index)}
+                            className="p-1 text-red-500 hover:bg-red-50 rounded"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {(
+                            [
+                              ['count', 'Count', 'Enter port count'],
+                              ['make', 'Make', 'Enter make'],
+                              ['serial_no', 'Serial Number', 'Enter serial number'],
+                            ] as const
+                          ).map(([field, fieldLabel, placeholder]) => (
+                            <div key={field}>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">
+                                {fieldLabel}
+                              </label>
+                              <input
+                                type="text"
+                                value={item[field] ?? ''}
+                                onChange={(e) =>
+                                  handleExtraSfpChange(
+                                    key,
+                                    index,
+                                    field,
+                                    e.target.value,
+                                  )
+                                }
+                                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                placeholder={placeholder}
+                              />
+                            </div>
+                          ))}
+                          <div className="md:col-span-2">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              Photo
+                            </label>
+                            {item.photo ? (
+                              <div className="relative mb-2 inline-block">
+                                <img
+                                  src={
+                                    isDataUrl(item.photo)
+                                      ? item.photo
+                                      : `${ImgbaseUrl}/${item.photo}`
+                                  }
+                                  alt={label}
+                                  className="h-20 w-auto rounded-md border border-gray-200 object-cover"
+                                  onError={(e) => {
+                                    (e.target as HTMLImageElement).src =
+                                      item.photo;
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleExtraSfpChange(key, index, 'photo', '')
+                                  }
+                                  className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full hover:bg-red-600"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </div>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => triggerExtraSfpPhotoUpload(key, index)}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm text-gray-600 hover:bg-gray-50 flex items-center justify-center gap-2"
+                            >
+                              <Upload className="h-4 w-4" />
+                              {item.photo ? 'Change Photo' : 'Upload Photo'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+
             {/* Power System with MPPT Section */}
             <div className="border-t border-gray-200 pt-8">
               <div className="flex items-center justify-between mb-4">
@@ -3603,6 +3804,13 @@ const GPInstallationEdit = () => {
                 type="file"
                 ref={sfp10gFileInput}
                 onChange={(e) => handleSFPPhotoUpload(e, '10g')}
+                accept="image/*"
+                className="hidden"
+              />
+              <input
+                type="file"
+                ref={extraSfpFileInput}
+                onChange={handleExtraSfpPhotoUpload}
                 accept="image/*"
                 className="hidden"
               />

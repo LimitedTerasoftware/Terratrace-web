@@ -82,6 +82,7 @@ function ConstructionPage() {
   const [mergeLoading, setMergeLoading] = useState<boolean>(false);
   const [downloadMBLink, setDownloadMBLink] = useState<boolean>(false);
   const [mbLinkLoading, setMbLinkLoading] = useState<boolean>(false);
+  const [mbBlockLoading, setMbBlockLoading] = useState<boolean>(false);
   const [editLink, setEditLink] = useState<boolean>(false);
   const [acceptedExcelLoading, setAcceptedExcelLoading] = useState<boolean>(false);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -490,6 +491,60 @@ function ConstructionPage() {
     if (cable) params.cable_type = cable;
     setSearchParams(params);
     if (!page) setPage(1);
+  };
+
+  const handleDownloadMBBlock = async () => {
+    const block = blocks.find((b) => String(b.block_id) === selectedBlock);
+    const district = districts.find(
+      (d) => String(d.district_id) === selectedDistrict,
+    );
+    if (!block || !district) {
+      alert('Please select a district and block to download the block MB book.');
+      return;
+    }
+
+    setMbBlockLoading(true);
+    try {
+      const response = await fetch(`${TraceBASEURL}/download-mb-block`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({
+          block_name: block.block_name,
+          district_name: district.district_name,
+        }),
+      });
+      const contentType = response.headers.get('content-type') || '';
+      // Errors come back as JSON, e.g. { status: false, error: "No links found for this block" }
+      if (!response.ok || contentType.includes('application/json')) {
+        const body = await response.json().catch(() => null);
+        throw new Error(
+          body?.error ||
+            body?.message ||
+            `Failed to download block MB book (${response.status})`,
+        );
+      }
+
+      const disposition = response.headers.get('content-disposition');
+      let filename = `MB_Book_${block.block_name}_${Date.now()}`;
+      const match = disposition?.match(/filename="?([^"]+)"?/);
+      if (match?.[1]) filename = match[1];
+
+      const url = URL.createObjectURL(await response.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Error downloading block MB book', error);
+      alert(
+        error instanceof Error && error.message
+          ? error.message
+          : 'Failed to download block MB book',
+      );
+    } finally {
+      setMbBlockLoading(false);
+    }
   };
 
   const clearFilters = () => {
@@ -1443,6 +1498,19 @@ function ConstructionPage() {
                   <Download className="h-4 w-4 text-teal-600" />
                 )}
                 {mbLinkLoading ? 'Downloading...' : 'Download MB Link'}
+              </button>
+              <button
+                onClick={handleDownloadMBBlock}
+                disabled={mbBlockLoading}
+                title={selectedBlock ? 'Download MB book for the selected block' : 'Select a district and block first'}
+                className="flex-none h-10 px-4 py-2 text-sm font-medium text-teal-600 bg-white border border-gray-300 rounded-md hover:bg-gray-50 outline-none disabled:opacity-50 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-teal-400 dark:border-gray-600 dark:hover:bg-gray-600 whitespace-nowrap flex items-center gap-2"
+              >
+                {mbBlockLoading ? (
+                  <span className="w-4 h-4 border-2 border-teal-600 border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4 text-teal-600" />
+                )}
+                {mbBlockLoading ? 'Downloading...' : 'Download MB (Block)'}
               </button>
               <button
                 onClick={() => setEditLink(true)}
