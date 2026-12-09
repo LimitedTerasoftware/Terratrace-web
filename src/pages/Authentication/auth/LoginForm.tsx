@@ -6,7 +6,7 @@ import Button from '../ui/Button';
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { isIEUser, isViewExportUser } from '../../../utils/accessControl';
+import { isIEUser, isViewExportUser, isUGListOnlyUser } from '../../../utils/accessControl';
 
 interface FormErrors {
   email?: string;
@@ -70,7 +70,9 @@ const LoginForm: React.FC = () => {
         });
 
         // Redirect to /dashboard
-        if(isIEUser()){
+        if(isUGListOnlyUser()){
+          navigate('/construction')
+        }else if(isIEUser()){
           navigate('/dashboards/construction-dashboard')
         }else if(email.toLocaleLowerCase() == 'vijaykumar.d@amilionn.com' || isViewExportUser()){
           navigate('/construction')

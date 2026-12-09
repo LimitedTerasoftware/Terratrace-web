@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { UGConstructionSurveyData } from '../../types/survey';
-import { isAdminUser, isIEUser, hasViewOnlyAccess, getAuthHeaders, getIEDefaultStateId, isIEAllowedState } from '../../utils/accessControl';
+import { isAdminUser, isIEUser, hasIEMBAccess, hasViewOnlyAccess, getAuthHeaders, getIEDefaultStateId, isIEAllowedState } from '../../utils/accessControl';
 import SearchableSelect from '../Forms/SearchableSelect';
 import { machineApi } from '../Services/api';
 import { MachineDetailsResponse } from '../../types/machine';
@@ -55,6 +55,7 @@ function ConstructionPage() {
   const AdminAcess = isAdminUser();
   const viewOnly = hasViewOnlyAccess();
   const IEUser = isIEUser();
+  const ieMBAccess = hasIEMBAccess();
   const [states, setStates] = useState<StateData[]>([]);
   const [districts, setDistricts] = useState<District[]>([]);
   const [blocks, setBlocks] = useState<Block[]>([]);
@@ -1457,6 +1458,9 @@ function ConstructionPage() {
                   <EyeIcon className="h-4 w-4 text-blue-600" />
                   Preview
                 </button>
+                </>
+                )}
+                {(!IEUser || ieMBAccess) && (
                 <button
                   onClick={() => setProgressmap(!progressmap)}
                   className="flex-none h-10 px-4 py-2 text-sm font-medium text-blue-600 bg-white border border-gray-300 rounded-md hover:bg-gray-50 outline-none whitespace-nowrap flex items-center gap-2"
@@ -1464,13 +1468,13 @@ function ConstructionPage() {
                   <EyeIcon className="h-4 w-4 text-blue-600" />
                   Progress Map
                 </button>
-                </>
                 )}
               </>
             )}
-            {activeTab === 'UG' && AdminAcess && (
+            {activeTab === 'UG' && (AdminAcess || ieMBAccess) && (
               <>
-
+              {AdminAcess && (
+              <>
               <button
                 onClick={() => setIsAddModalOpen(true)}
                 className="flex-none h-10 px-4 py-2 text-sm font-medium text-blue-600 bg-white border border-gray-300 rounded-md hover:bg-gray-50 outline-none dark:bg-gray-700 dark:text-blue-400 dark:border-gray-600 dark:hover:bg-gray-600 whitespace-nowrap flex items-center gap-2"
@@ -1490,6 +1494,8 @@ function ConstructionPage() {
                 )}
                 {mergeLoading ? 'Merging...' : 'Merge Surveys'}
               </button>
+              </>
+              )}
               <button
                 onClick={() => setDownloadMBLink(true)}
                 disabled={mbLinkLoading}
@@ -1515,6 +1521,7 @@ function ConstructionPage() {
                 )}
                 {mbBlockLoading ? 'Downloading...' : 'Download MB (Block)'}
               </button>
+              {AdminAcess && (
               <button
                 onClick={() => setEditLink(true)}
                 className="flex-none h-10 px-4 py-2 text-sm font-medium text-orange-600 bg-white border border-gray-300 rounded-md hover:bg-gray-50 outline-none dark:bg-gray-700 dark:text-orange-400 dark:border-gray-600 dark:hover:bg-gray-600 whitespace-nowrap flex items-center gap-2"
@@ -1522,6 +1529,7 @@ function ConstructionPage() {
                 <PenSquare className="h-4 w-4 text-orange-600" />
                 Edit Link
               </button>
+              )}
               </>
             )}
 

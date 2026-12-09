@@ -20,6 +20,7 @@ import {
   hasPaymentsAccess,
   hasConstructionAccess,
   isViewExportUser,
+  isUGListOnlyUser,
 } from '../../utils/accessControl';
 import DropdownUser from './DropDownUser';
 import DarkModeSwitcher from './DarkModeSwitcher';
@@ -85,6 +86,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar }) => {
   const installationAccess = hasInstallationAccess();
   const canAccessConstructionTab = canAccessConstruction();
   const viewExportUser = isViewExportUser();
+  const ugListOnlyUser = isUGListOnlyUser();
 
   const storedSidebarExpanded = localStorage.getItem('sidebar-expanded');
   const [sidebarExpanded, setSidebarExpanded] = useState(
@@ -189,6 +191,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar }) => {
             ) : ieUser ? (
               /* IF IE USER - Show Construction Dashboard + GIS Inventory */
               <>
+                {!ugListOnlyUser && (
                 <li>
                   <NavLink
                     to="/dashboards/construction-dashboard"
@@ -213,6 +216,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar }) => {
                     )}
                   </NavLink>
                 </li>
+                )}
                 <li>
                   <NavLink
                     to="/construction"
@@ -289,7 +293,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar }) => {
                     </li>
                   </>
                 )}
-                {!ieAerialAccess && (
+                {!ieAerialAccess && !ugListOnlyUser && (
                 <li>
                   <NavLink
                     to="/smart-inventory"

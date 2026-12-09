@@ -20,7 +20,7 @@ const VIEW_ONLY_EMAILS = ["aditisamanta@terasoftware.com","wb@terasoftware.com",
 const VIEW_EXPORT_EMAILS = [
   "bendangarunchal@gmail.com",
   "vijayarajuayimala582@gmail.com",
-  "mail-kanhapatel6@gmail.com",
+  "kanhapatel6@gmail.com",
 ];
 const DOWNLOAD_EMAILS =["nexus@terasoftware.com","debdiproy@terasoftware.com", ...VIEW_EXPORT_EMAILS];
 const SmartInvViewEmail = "survey@terasoftware.com";
@@ -32,7 +32,13 @@ const constructionAccessEmails = ["vijaykumar.d@amilionn.com"];
 const RESTRICTED_FILE_OPS_EMAIL = "survey@terasoftware.com";
 
 // IE user with limited sidebar access (Survey, GIS Inventory, Route Planning only)
-const IE_USER_EMAILS = ["ie@terasoftware.com", "ncc@terasoftware.com"];
+const IE_USER_EMAILS = ["ie@terasoftware.com", "ncc@terasoftware.com", "atwb@terasoftware.com"];
+
+// IE-type users who additionally get Progress Map + Download MB (Link/Block) on Construction
+const IE_MB_ACCESS_EMAILS = ["atwb@terasoftware.com"];
+
+// IE-type users whose sidebar shows only the Underground List
+const IE_UG_LIST_ONLY_EMAILS = ["atwb@terasoftware.com"];
 
 // IE-type users who additionally get Aerial (Aerial Dashboard + Aerial List) access
 const IE_AERIAL_ACCESS_EMAILS = ["ncc@terasoftware.com"];
@@ -160,6 +166,22 @@ export const hasIEAerialAccess = (): boolean => {
   return IE_AERIAL_ACCESS_EMAILS.includes(email ?? "");
 };
 
+/**
+ * Check if IE user also gets Progress Map + Download MB buttons on Construction
+ */
+export const hasIEMBAccess = (): boolean => {
+  const email = getUser()?.email?.toLowerCase();
+  return IE_MB_ACCESS_EMAILS.includes(email ?? "");
+};
+
+/**
+ * IE user whose sidebar shows only the Underground List (/construction)
+ */
+export const isUGListOnlyUser = (): boolean => {
+  const email = getUser()?.email?.toLowerCase();
+  return IE_UG_LIST_ONLY_EMAILS.includes(email ?? "");
+};
+
 // Per-IE-user state config: default state + the states they may pick from
 type IEStateRef = { state_id: string; state_code: string };
 const IE_STATE_CONFIG: Record<string, { default: IEStateRef; allowed: IEStateRef[] }> = {
@@ -173,6 +195,10 @@ const IE_STATE_CONFIG: Record<string, { default: IEStateRef; allowed: IEStateRef
   "ncc@terasoftware.com": {
     default: { state_id: "5", state_code: "13" },
     allowed: [{ state_id: "5", state_code: "13" }],
+  },
+  "atwb@terasoftware.com": {
+    default: { state_id: "6", state_code: "19" },
+    allowed: [{ state_id: "6", state_code: "19" }],
   },
 };
 
