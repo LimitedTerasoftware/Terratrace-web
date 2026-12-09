@@ -905,9 +905,11 @@ const ImageModal: React.FC<ImageModalProps> = ({
       };
 
       // Handle primary field
+      // These events always store photos as a JSON array, even for one image
+      const alwaysArray = activity.eventType === 'ROUTEINDICATOR';
       if (finalPrimaryUrls.length > 0) {
         updateData[fieldMapping.primary as string] =
-          finalPrimaryUrls.length === 1
+          finalPrimaryUrls.length === 1 && !alwaysArray
             ? finalPrimaryUrls[0]
             : JSON.stringify(finalPrimaryUrls);
       } else {

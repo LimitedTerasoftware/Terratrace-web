@@ -22,6 +22,7 @@ import {
   getAuthHeaders,
   isAdminUser,
   isIEUser,
+  hasViewOnlyAccess,
   getIEDefaultStateId,
   isIEAllowedState,
 } from '../../utils/accessControl';
@@ -56,6 +57,7 @@ const formatAvgDistanceM = (distanceKm: number, count: number) => {
 function AerialListPage() {
   const AdminAcess = isAdminUser();
   const IEUser = isIEUser();
+  const viewOnly = hasViewOnlyAccess();
   const [states, setStates] = useState<StateData[]>([]);
   const [districts, setDistricts] = useState<District[]>([]);
   const [blocks, setBlocks] = useState<Block[]>([]);
@@ -1005,7 +1007,7 @@ function AerialListPage() {
               </button>
             )}
 
-            {activeTab === 'Aerial' && (
+            {activeTab === 'Aerial' && !viewOnly && (
               <button
                 onClick={() => setMergeSurveys(true)}
                 disabled={mergeLoading}
@@ -1020,7 +1022,7 @@ function AerialListPage() {
               </button>
             )}
 
-            {activeTab === 'Aerial' && (
+            {activeTab === 'Aerial' && !viewOnly && (
               <button
                 onClick={() => setCalculate3D(true)}
                 disabled={calculate3DLoading}

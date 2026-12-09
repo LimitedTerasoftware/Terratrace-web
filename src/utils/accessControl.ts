@@ -16,10 +16,16 @@ const VIEW_ONLY_EMAILS = ["aditisamanta@terasoftware.com","wb@terasoftware.com",
 "debdiproy@terasoftware.com",
 "ranikahamed@terasoftware.com"
 ];
-const DOWNLOAD_EMAILS =["nexus@terasoftware.com","debdiproy@terasoftware.com"];
+// View + export (download) only users
+const VIEW_EXPORT_EMAILS = [
+  "bendangarunchal@gmail.com",
+  "vijayarajuayimala582@gmail.com",
+  "mail-kanhapatel6@gmail.com",
+];
+const DOWNLOAD_EMAILS =["nexus@terasoftware.com","debdiproy@terasoftware.com", ...VIEW_EXPORT_EMAILS];
 const SmartInvViewEmail = "survey@terasoftware.com";
 const SmartInvView = ["survey@terasoftware.com"];
-const DOWNLOAD_ONLY_EMAILS = ["nexus@terasoftware.com"];
+const DOWNLOAD_ONLY_EMAILS = ["nexus@terasoftware.com", ...VIEW_EXPORT_EMAILS];
 const constructionAccessEmails = ["vijaykumar.d@amilionn.com"];
 
 // Restricted user who cannot access file operations (Upload KMZ/KML, Download, External Files)
@@ -87,6 +93,15 @@ export const hasViewOnlyAccess = (): boolean => {
   const email = user?.email?.toLowerCase();
   return VIEW_ONLY_EMAILS.includes(email ?? "") || DOWNLOAD_EMAILS.includes(email ?? "") || email === SmartInvViewEmail;
 };
+/**
+ * View + export users: sidebar limited to Construction and Installation,
+ * read-only with export/download allowed.
+ */
+export const isViewExportUser = (): boolean => {
+  const email = getUser()?.email?.toLowerCase();
+  return VIEW_EXPORT_EMAILS.includes(email ?? "");
+};
+
 export const hasConstructionAccess = (): boolean => {
   const user = getUser();
   const email = user?.email?.toLowerCase();

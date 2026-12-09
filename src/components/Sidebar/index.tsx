@@ -19,6 +19,7 @@ import {
   isAdminUser,
   hasPaymentsAccess,
   hasConstructionAccess,
+  isViewExportUser,
 } from '../../utils/accessControl';
 import DropdownUser from './DropDownUser';
 import DarkModeSwitcher from './DarkModeSwitcher';
@@ -83,6 +84,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar }) => {
   const paymentsAccess = hasPaymentsAccess();
   const installationAccess = hasInstallationAccess();
   const canAccessConstructionTab = canAccessConstruction();
+  const viewExportUser = isViewExportUser();
 
   const storedSidebarExpanded = localStorage.getItem('sidebar-expanded');
   const [sidebarExpanded, setSidebarExpanded] = useState(
@@ -556,7 +558,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar }) => {
                 )}
 
                 {/* Survey */}
-                {(viewOnly || adminUser) && (
+                {(viewOnly || adminUser) && !viewExportUser && (
                   <SidebarLinkGroup
                     activeCondition={pathname.includes('survey')}
                   >
@@ -870,7 +872,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar }) => {
                 )}
 
                 {/* Installation */}
-                {(!viewOnly || installationAccess || adminUser) && (
+                {(!viewOnly || installationAccess || viewExportUser || adminUser) && (
                   <SidebarLinkGroup
                     activeCondition={
                       pathname.includes('installation') ||
@@ -1082,6 +1084,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar }) => {
                   </SidebarLinkGroup>
                 )}
 
+                {!viewExportUser && (
                 <li>
                   <NavLink
                     to="/audit-logs"
@@ -1102,8 +1105,9 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar }) => {
                     {isOpen && <span className="whitespace-nowrap">Logs</span>}
                   </NavLink>
                 </li>
+                )}
 
-                {paymentsAccess && (
+                {paymentsAccess && !viewExportUser && (
                   <li>
                     <NavLink
                       to="/payments"
@@ -1155,7 +1159,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar }) => {
                 )}
 
                 {/* GIS Inventory - Only for InvOnly users (IE users get it at the top) */}
-                {InvOnly && (
+                {InvOnly && !viewExportUser && (
                   <li>
                     <NavLink
                       to="/smart-inventory"

@@ -4,6 +4,7 @@ import DataTable, { TableColumn } from 'react-data-table-component';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import UpdateIssueStatusModal from './UpdateIssueStatusModal';
+import { hasViewOnlyAccess } from '../../utils/accessControl';
 
 interface IssueData {
   issue_type: string;
@@ -37,6 +38,7 @@ export default function RecentIssues({
   const navigate = useNavigate();
   const [rows, setRows] = useState<IssueData[]>(data || []);
   const [editingIssue, setEditingIssue] = useState<IssueData | null>(null);
+  const viewOnly = hasViewOnlyAccess();
 
   useEffect(() => {
     setRows(data || []);
@@ -121,16 +123,18 @@ export default function RecentIssues({
           >
             {row.status}
           </span>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setEditingIssue(row);
-            }}
-            className="p-1 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors shrink-0"
-            title="Update Status"
-          >
-            <Pencil className="w-3.5 h-3.5" />
-          </button>
+          {!viewOnly && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setEditingIssue(row);
+              }}
+              className="p-1 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors shrink-0"
+              title="Update Status"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       ),
     },
@@ -329,7 +333,7 @@ export default function RecentIssues({
           }
         />
       </div>
-      {editingIssue && (
+      {editingIssue && !viewOnly && (
         <UpdateIssueStatusModal
           issue={editingIssue}
           onClose={() => setEditingIssue(null)}

@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { UGConstructionSurveyData } from '../../types/survey';
-import { isAdminUser, isIEUser, getAuthHeaders, getIEDefaultStateId, isIEAllowedState } from '../../utils/accessControl';
+import { isAdminUser, isIEUser, hasViewOnlyAccess, getAuthHeaders, getIEDefaultStateId, isIEAllowedState } from '../../utils/accessControl';
 import SearchableSelect from '../Forms/SearchableSelect';
 import { machineApi } from '../Services/api';
 import { MachineDetailsResponse } from '../../types/machine';
@@ -53,6 +53,7 @@ const TraceBASEURL = import.meta.env.VITE_TraceAPI_URL;
 
 function ConstructionPage() {
   const AdminAcess = isAdminUser();
+  const viewOnly = hasViewOnlyAccess();
   const IEUser = isIEUser();
   const [states, setStates] = useState<StateData[]>([]);
   const [districts, setDistricts] = useState<District[]>([]);
@@ -1197,6 +1198,7 @@ function ConstructionPage() {
                   {acceptedPdfLoading ? 'Generating...' : 'PDF'}
                 </button>
 
+                {!viewOnly && (
                 <button
                   onClick={() => setSync(true)}
                   disabled={acceptedSyncLoading}
@@ -1207,6 +1209,7 @@ function ConstructionPage() {
                   />
                   {acceptedSyncLoading ? 'Syncing...' : 'Sync'}
                 </button>
+                )}
               </>
             )}
             {/* Links Filter */}
