@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { useEffect, useState } from 'react';
-import { Search, PenIcon, Check, X, Trash2, ChevronDown, ChevronRight } from 'lucide-react';
+import { Search, PenIcon, Check, X, Trash2, ChevronDown, ChevronRight, Map as MapIcon } from 'lucide-react';
 import moment from 'moment';
 import DataTable, { TableColumn } from 'react-data-table-component';
 import { ToastContainer, toast } from 'react-toastify';
@@ -209,6 +209,7 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
   const [savingOtdrId, setSavingOtdrId] = useState<number | null>(null);
   const [statusUpdatingId, setStatusUpdatingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [progressMapLoadingId, setProgressMapLoadingId] = useState<number | null>(null);
   const [qcUpdating, setQcUpdating] = useState<string | null>(null);
   const [cableTypeUpdatingId, setCableTypeUpdatingId] = useState<number | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -443,6 +444,49 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
       toast.error('Failed to update status.');
     } finally {
       setStatusUpdatingId(null);
+    }
+  };
+
+  const handleProgressMap = async (row: AcceptedLinkRow) => {
+    setProgressMapLoadingId(row.id);
+    try {
+      const response = await axios.get(`${TraceBASEURL}/link-tracker/surveys`, {
+        params: { ids: String(row.id) },
+        headers: getAuthHeaders(),
+      });
+      const linkData = (response.data?.data ?? []).find(
+        (d: any) => String(d.link_id) === String(row.id),
+      ) ?? response.data?.data?.[0];
+      const surveyIds: number[] = linkData?.survey_ids?.all ?? [];
+      const ofcSurveyIds: number[] = linkData?.survey_ids?.ofc_blowing ?? [];
+
+      if (surveyIds.length === 0) {
+        toast.info('No surveys found for this link.');
+        return;
+      }
+
+      const params = new URLSearchParams();
+      params.set('survey_ids', surveyIds.join(','));
+      if (ofcSurveyIds.length > 0) {
+        params.set('ofc_survey_ids', ofcSurveyIds.join(','));
+      }
+      if (row.state_id) params.set('selectedState', String(row.state_id));
+      if (row.district_id) params.set('selectedDistrict', String(row.district_id));
+      if (row.block_id) params.set('selectedBlock', String(row.block_id));
+
+      const url = `/construction-progress-map?${params.toString()}`;
+      const opened = window.open(url, '_blank');
+      if (opened) {
+        opened.opener = null;
+      } else {
+        window.location.assign(url);
+      }
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.message || 'Failed to load surveys for this link.',
+      );
+    } finally {
+      setProgressMapLoadingId(null);
     }
   };
 
@@ -1253,30 +1297,43 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
       maxWidth: '160px',
       cell: (row) => moment(row.updated_at).format('DD/MM/YYYY, hh:mm A'),
     },
-    ...(adminAccess
-      ? [
-          {
-            name: 'Actions',
-            cell: (row: AcceptedLinkRow) => {
-              const isDeleting = deletingId === row.id;
-              return (
-                <button
-                  onClick={() => handleDeleteLink(row)}
-                  disabled={isDeleting}
-                  className="p-1 text-red-600 hover:bg-red-50 rounded disabled:opacity-50"
-                  title="Delete link"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              );
-            },
-            ignoreRowClick: true,
-            allowOverflow: true,
-            button: true,
-            width: '80px',
-          } as TableColumn<AcceptedLinkRow>,
-        ]
-      : []),
+    {
+      name: 'Actions',
+      cell: (row: AcceptedLinkRow) => {
+        const isDeleting = deletingId === row.id;
+        const isMapLoading = progressMapLoadingId === row.id;
+        return (
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => handleProgressMap(row)}
+              disabled={isMapLoading}
+              className="p-1 text-blue-600 hover:bg-blue-50 rounded disabled:opacity-50"
+              title="Progress Map"
+            >
+              {isMapLoading ? (
+                <span className="block w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <MapIcon className="w-4 h-4" />
+              )}
+            </button>
+            {adminAccess && (
+              <button
+                onClick={() => handleDeleteLink(row)}
+                disabled={isDeleting}
+                className="p-1 text-red-600 hover:bg-red-50 rounded disabled:opacity-50"
+                title="Delete link"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        );
+      },
+      ignoreRowClick: true,
+      allowOverflow: true,
+      button: true,
+      width: adminAccess ? '90px' : '70px',
+    } as TableColumn<AcceptedLinkRow>,
   ];
 
   if (error) {
