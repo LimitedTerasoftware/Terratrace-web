@@ -787,7 +787,7 @@ const Report: React.FC<ReportProps> = ({
                 'Firm Name',
               ]),
           'Machine Id',
-          ...(IEUser ? [] : ['DGPS ID', 'Version', 'Updated By','Updated At',]),
+          ...(IEUser ? [] : ['DGPS ID', 'Version', 'Remarks','Updated By','Updated At',]),
           'Created At',
         ];
 
@@ -815,17 +815,17 @@ const Report: React.FC<ReportProps> = ({
                 row.firm_name,
               ]),
           row.machine_id,
-          ...(IEUser ? [] : [row.dgps_id, row.versions, row.admin_name]),
+          ...(IEUser ? [] : [row.dgps_id, row.versions,row.remark, row.admin_name]),
           row.created_at,
           row.updated_at,
         ]);
 
         const worksheet = XLSX.utils.aoa_to_sheet([headers, ...dataRows]);
-        XLSX.utils.book_append_sheet(
-          workbook,
-          worksheet,
-          'Underground Construction',
-        );
+        const isAerialTab = Data.constType === 'Aerial';
+        const exportTitle = isAerialTab
+          ? 'Aerial Construction'
+          : 'Underground Construction';
+        XLSX.utils.book_append_sheet(workbook, worksheet, exportTitle);
 
         if (!IEUser) {
           try {
@@ -889,7 +889,7 @@ const Report: React.FC<ReportProps> = ({
           }
         }
 
-        XLSX.writeFile(workbook, 'Underground_Construction.xlsx', {
+        XLSX.writeFile(workbook, `${exportTitle.replace(/ /g, '_')}.xlsx`, {
           compression: true,
         });
         Onexcel();

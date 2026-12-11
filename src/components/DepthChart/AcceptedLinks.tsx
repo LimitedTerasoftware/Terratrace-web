@@ -977,6 +977,29 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
       sortable: true,
       wrap: true,
       minWidth: '220px',
+      cell: (row) => {
+        const isMapLoading = progressMapLoadingId === row.id;
+        return (
+          <div className="flex items-center gap-1.5">
+            <span>{row.link_name}</span>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                handleProgressMap(row);
+              }}
+              disabled={isMapLoading}
+              className="p-1 text-blue-600 hover:bg-blue-50 rounded disabled:opacity-50 shrink-0"
+              title="Progress Map"
+            >
+              {isMapLoading ? (
+                <span className="block w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <MapIcon className="w-4 h-4" />
+              )}
+            </button>
+          </div>
+        );
+      },
     },
     {
       name: 'Cable Type',
@@ -1297,43 +1320,30 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
       maxWidth: '160px',
       cell: (row) => moment(row.updated_at).format('DD/MM/YYYY, hh:mm A'),
     },
-    {
-      name: 'Actions',
-      cell: (row: AcceptedLinkRow) => {
-        const isDeleting = deletingId === row.id;
-        const isMapLoading = progressMapLoadingId === row.id;
-        return (
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => handleProgressMap(row)}
-              disabled={isMapLoading}
-              className="p-1 text-blue-600 hover:bg-blue-50 rounded disabled:opacity-50"
-              title="Progress Map"
-            >
-              {isMapLoading ? (
-                <span className="block w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <MapIcon className="w-4 h-4" />
-              )}
-            </button>
-            {adminAccess && (
-              <button
-                onClick={() => handleDeleteLink(row)}
-                disabled={isDeleting}
-                className="p-1 text-red-600 hover:bg-red-50 rounded disabled:opacity-50"
-                title="Delete link"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        );
-      },
-      ignoreRowClick: true,
-      allowOverflow: true,
-      button: true,
-      width: adminAccess ? '90px' : '70px',
-    } as TableColumn<AcceptedLinkRow>,
+    ...(adminAccess
+      ? [
+          {
+            name: 'Actions',
+            cell: (row: AcceptedLinkRow) => {
+              const isDeleting = deletingId === row.id;
+              return (
+                <button
+                  onClick={() => handleDeleteLink(row)}
+                  disabled={isDeleting}
+                  className="p-1 text-red-600 hover:bg-red-50 rounded disabled:opacity-50"
+                  title="Delete link"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              );
+            },
+            ignoreRowClick: true,
+            allowOverflow: true,
+            button: true,
+            width: '80px',
+          } as TableColumn<AcceptedLinkRow>,
+        ]
+      : []),
   ];
 
   if (error) {
