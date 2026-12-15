@@ -102,6 +102,7 @@ const getAerialFields = (activity: any): [string, any][] => [
   ['Existing Pole', activity.existing_pole],
   ['New Pole', activity.new_pole],
   ['Distance', activity.distance],
+  ['Remarks',activity.remark],
 ];
 
 const getLatLongForEvent = (row: any, isAerial: boolean): string | null => {

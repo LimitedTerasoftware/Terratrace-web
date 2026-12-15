@@ -17,6 +17,7 @@ const TraceBASEURL = import.meta.env.VITE_TraceAPI_URL;
 export const DESKTOP_PLANNING_CATEGORIES = [
   'Desktop: GP',
   'Desktop: FPOI',
+  'Desktop: BHQ',
   'Desktop: Block Router',
   'Desktop: Proposed Cable',
   'Desktop : Block to FPOI Cable',

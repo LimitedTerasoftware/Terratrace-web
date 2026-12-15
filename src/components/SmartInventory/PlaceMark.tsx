@@ -2244,6 +2244,7 @@ function getDesktopPlanningCategory(
       'PANCHYAT BHAVAN':'Desktop: GP',
       FPOI: 'Desktop: FPOI',
       BHQ: 'Desktop: BHQ',
+      'BLOCK OFFICE': 'Desktop: BHQ',
       'BLOCK ROUTER': 'Desktop: Block Router',
       BRIDGE: 'Desktop: Bridge',
       CULVERT: 'Desktop: Culvert',
