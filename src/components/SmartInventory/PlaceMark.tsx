@@ -2256,6 +2256,8 @@ function getDesktopPlanningCategory(
       BJC: 'Desktop: BJC',
       LC: 'Desktop: LC',
       RI : 'Desktop: ROUTEINDICATOR',
+      ROUTEINDICATOR: 'Desktop: ROUTEINDICATOR',
+      'ROUTE INDICATOR': 'Desktop: ROUTEINDICATOR',
     };
 
     if (pointMappings[upperAssetType]) return pointMappings[upperAssetType];

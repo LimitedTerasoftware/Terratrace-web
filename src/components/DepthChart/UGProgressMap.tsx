@@ -18,6 +18,9 @@ export const DESKTOP_PLANNING_CATEGORIES = [
   'Desktop: GP',
   'Desktop: FPOI',
   'Desktop: BHQ',
+  'Desktop: SJC',
+  'Desktop: BJC',
+  'Desktop: ROUTEINDICATOR',
   'Desktop: Block Router',
   'Desktop: Proposed Cable',
   'Desktop : Block to FPOI Cable',
@@ -716,9 +719,35 @@ const UGProgressMapComp: React.FC<UGProgressMapCompProps> = ({
           visiblePlanningCategories.has(category.id),
       )
       .forEach((category) => {
-        payload[category.name] = planningPlacemarks.filter(
+        const items = planningPlacemarks.filter(
           (placemark) => placemark.category === category.name,
         );
+
+        // Route indicators keep the name of their source type:
+        // type "RI" -> "Desktop: RI", type "ROUTEINDICATOR" -> "Desktop: ROUTEINDICATOR".
+        if (category.name === 'Desktop: ROUTEINDICATOR') {
+          items.forEach((placemark) => {
+            const key =
+              String(placemark.pointType ?? '').trim().toUpperCase() === 'RI'
+                ? 'Desktop: RI'
+                : 'Desktop: ROUTEINDICATOR';
+            if (!payload[key]) payload[key] = [];
+            payload[key].push(placemark);
+          });
+          return;
+        }
+
+        // SJC and BJC are sent together as a single desktop joint-chamber layer.
+        if (
+          category.name === 'Desktop: SJC' ||
+          category.name === 'Desktop: BJC'
+        ) {
+          const key = 'Desktop: JOINTCHAMBER';
+          payload[key] = [...(payload[key] ?? []), ...items];
+          return;
+        }
+
+        payload[category.name] = items;
       });
 
     if (showConstructionPath) {
