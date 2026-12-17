@@ -522,6 +522,7 @@ export interface UGConstructionSurveyData {
   firm_name:string|null;
   dgps_id:string|null;
   ofc_distance:string|null;
+  ofc_route_type?: string | null;
   start_latitude:string|null;
   start_longitude:string|null;
   end_latitude:string|null;
@@ -559,6 +560,7 @@ export interface UpdateSurveyPayload {
   created_at: string;
   workType: string | null;
   cableType: string | null;
+  ofc_route_type?: string | null;
 }
 
 // MachineWork Chart

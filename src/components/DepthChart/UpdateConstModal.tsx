@@ -25,6 +25,7 @@ interface UpdateConstModalProps {
   onClose: () => void;
   onSuccess: () => void;
   surveyData: UGConstructionSurveyData | null;
+  showOfcRouteType?: boolean;
 }
 
 interface UsersData {
@@ -63,6 +64,7 @@ export function UpdateConstModal({
   onClose,
   onSuccess,
   surveyData,
+  showOfcRouteType = true,
 }: UpdateConstModalProps) {
   const [formData, setFormData] = useState<{ [key: string]: string | number | null }>(
     {},
@@ -179,6 +181,7 @@ export function UpdateConstModal({
         machine_id: (surveyData as any).machine_id || null,
         workType: surveyData.workType || null,
         cableType: surveyData.cableType || null,
+        ofc_route_type: surveyData.ofc_route_type || null,
         created_at: surveyData.created_at || null,
       });
       setSelectedState(surveyData.state_id?.toString() || null);
@@ -209,6 +212,16 @@ export function UpdateConstModal({
     },
     { key: 'workType', label: 'Work Type', type: 'text', required: true },
     { key: 'cableType', label: 'Cable Type', type: 'text', required: true },
+    ...(showOfcRouteType
+      ? [
+          {
+            key: 'ofc_route_type',
+            label: 'OFC Route Type',
+            type: 'text',
+            required: false,
+          },
+        ]
+      : []),
     { key: 'created_at', label: 'Created At', type: 'text', required: false },
   ];
 
@@ -281,6 +294,9 @@ const formatForApi = (value: string) => {
         construction_type: formData.construction_type as string,
           workType: formData.workType as string,
           cableType: formData.cableType as string,
+        ...(showOfcRouteType && {
+          ofc_route_type: (formData.ofc_route_type as string) || null,
+        }),
         machine_id:
           (formData.machine_id as  number),
         created_at: formatForApi(formData.created_at as string) as string,
@@ -438,8 +454,14 @@ const formatForApi = (value: string) => {
                       ]}
                       placeholder="Select Work Type"
                     />
-                  ):
-                 key === 'created_at' ? (
+                ) : key === 'ofc_route_type' ? (
+                  <SearchableSelect
+                    value={(formData[key] as string) || ''}
+                    onChange={(value) => handleChange(key, value)}
+                    options={['New Construction', 'Rectification']}
+                    placeholder="Select OFC Route Type"
+                  />
+                ) : key === 'created_at' ? (
                   <input
                   type="datetime-local"
                   value={formData[key] ? formatForInput(formData[key] as string) : ''}

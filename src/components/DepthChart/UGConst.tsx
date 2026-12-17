@@ -214,6 +214,8 @@ const Report: React.FC<ReportProps> = ({
   const [isEditLinkModalOpen, setIsEditLinkModalOpen] = useState(false);
   const navigate = useNavigate();
   const [kmlLoading, setKmlLoading] = useState(false);
+  // Not applicable to the Aerial list, which shares this table
+  const showOfcRouteType = Data.constType !== 'Aerial';
   const user = getUser();
 
   useEffect(() => {
@@ -577,6 +579,23 @@ const Report: React.FC<ReportProps> = ({
         <span title={row.cableType || '-'}>{row.cableType || '-'}</span>
       ),
     },
+    ...(showOfcRouteType
+      ? [
+          {
+            name: 'OFC Route Type',
+            selector: (row: UGConstructionSurveyData) =>
+              row.ofc_route_type || '-',
+            sortable: true,
+            wrap: true,
+            minWidth: '150px',
+            cell: (row: UGConstructionSurveyData) => (
+              <span title={row.ofc_route_type || '-'}>
+                {row.ofc_route_type || '-'}
+              </span>
+            ),
+          },
+        ]
+      : []),
     {
       name: 'Start GP',
       selector: (row) => row.start_lgd_name,
@@ -778,6 +797,7 @@ const Report: React.FC<ReportProps> = ({
           'Construction Type',
           'Work Type',
           'Cable Type',
+          ...(showOfcRouteType ? ['OFC Route Type'] : []),
           ...(IEUser
             ? []
             : [
@@ -802,6 +822,7 @@ const Report: React.FC<ReportProps> = ({
           row.construction_type || '-',
           row.workType || '-',
           row.cableType || '-',
+          ...(showOfcRouteType ? [row.ofc_route_type || '-'] : []),
           ...(IEUser
             ? []
             : [
@@ -1548,6 +1569,7 @@ const Report: React.FC<ReportProps> = ({
       />
       <UpdateConstModal
         isOpen={isUpdateModalOpen}
+        showOfcRouteType={showOfcRouteType}
         onClose={() => setIsUpdateModalOpen(false)}
         onSuccess={() => {
           setIsUpdateModalOpen(false);

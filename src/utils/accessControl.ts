@@ -21,6 +21,7 @@ const VIEW_EXPORT_EMAILS = [
   "bendangarunchal@gmail.com",
   "vijayarajuayimala582@gmail.com",
   "kanhapatel6@gmail.com",
+  "hemendrakumardeepak@terasoftware.com"
 ];
 const DOWNLOAD_EMAILS =["nexus@terasoftware.com","debdiproy@terasoftware.com", ...VIEW_EXPORT_EMAILS];
 const SmartInvViewEmail = "survey@terasoftware.com";
