@@ -51,10 +51,20 @@ type StatusOption = {
 const BASEURL = import.meta.env.VITE_API_BASE;
 const TraceBASEURL = import.meta.env.VITE_TraceAPI_URL;
 
+const CONST_TYPE_OPTIONS = [
+  { value: 'Hdd', label: 'HDD' },
+  { value: 'OpenTrench', label: 'OpenTrench' },
+  { value: 'Protection', label: 'Protection' },
+];
+// Comma-separated, as sent to the API and kept in the URL
+const DEFAULT_CONST_TYPE = CONST_TYPE_OPTIONS.map((o) => o.value).join(',');
+
 function ConstructionPage() {
   const AdminAcess = isAdminUser();
   const viewOnly = hasViewOnlyAccess();
   const IEUser = isIEUser();
+  // IE users only ever see HDD surveys
+  const defaultConstType = IEUser ? 'Hdd' : DEFAULT_CONST_TYPE;
   const ieMBAccess = hasIEMBAccess();
   const [states, setStates] = useState<StateData[]>([]);
   const [districts, setDistricts] = useState<District[]>([]);
@@ -111,7 +121,10 @@ function ConstructionPage() {
   const [worktype, setworktype] = useState<string[]>([]);
   const [workTypeDropdownOpen, setWorkTypeDropdownOpen] = useState(false);
   const workTypeDropdownRef = useRef<HTMLDivElement>(null);
-  const [constType, setConstType] = useState<string>('Hdd');
+  const [constType, setConstType] = useState<string>(defaultConstType);
+  const [constTypeDropdownOpen, setConstTypeDropdownOpen] = useState(false);
+  const constTypeDropdownRef = useRef<HTMLDivElement>(null);
+  const selectedConstTypes = constType.split(',').filter(Boolean);
   const [cords, setcords] = useState<string>('');
   const [tdStatus, setTdStatus] = useState<string>('');
   const [ofcStatus, setOfcStatus] = useState<string>('');
@@ -403,7 +416,12 @@ function ConstructionPage() {
     const to_date = searchParams.get('to_date') || '';
     const search = searchParams.get('search') || '';
     const worktypeParam = searchParams.get('worktype') || '';
-    const constType = searchParams.get('constType') || 'Hdd';
+    // `constType` is the old param name, kept so existing links still work
+    const constType =
+      (!IEUser &&
+        (searchParams.get('construction_type') ||
+          searchParams.get('constType'))) ||
+      defaultConstType;
     const cords = searchParams.get('cords') || '';
     const tab = searchParams.get('tab') || 'UG';
     const td_status = searchParams.get('td_status') || '';
@@ -480,7 +498,7 @@ function ConstructionPage() {
     if (from_date) params.from_date = from_date;
     if (to_date) params.to_date = to_date;
     if (search) params.search = search;
-    if (constType) params.constType = constType;
+    if (constType) params.construction_type = constType;
     if (tab) params.tab = tab;
     if (cords) params.cords = cords;
     if (page && page > 1) params.page = String(page);
@@ -561,7 +579,7 @@ function ConstructionPage() {
     setToDate('');
     setSearchParams({});
     setworktype([]);
-    setConstType('Hdd');
+    setConstType(defaultConstType);
     setcords('');
     setTdStatus('');
     setOfcStatus('');
@@ -733,6 +751,12 @@ function ConstructionPage() {
       ) {
         setWorkTypeDropdownOpen(false);
       }
+      if (
+        constTypeDropdownRef.current &&
+        !constTypeDropdownRef.current.contains(event.target as Node)
+      ) {
+        setConstTypeDropdownOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -766,6 +790,13 @@ function ConstructionPage() {
       ofcStatus,
       selectedVendor,
     );
+  };
+  const handleConstTypeToggle = (value: string) => {
+    const updated = selectedConstTypes.includes(value)
+      ? selectedConstTypes.filter((t) => t !== value)
+      : [...selectedConstTypes, value];
+    // Unchecking the last type falls back to the default (all types)
+    handleConstTypeChange(updated.join(',') || defaultConstType);
   };
   const handleConstTypeChange = (value: string) => {
     setConstType(value);
@@ -1378,17 +1409,61 @@ function ConstructionPage() {
             )}
             {activeTab === 'UG' && !IEUser && (
               <>
-                <div className="relative flex-1 min-w-0 sm:flex-none sm:w-36">
-                  <SearchableSelect
-                    value={constType !== '' ? constType : ''}
-                    onChange={handleConstTypeChange}
-                    options={[
-                      { value: 'Hdd', label: 'HDD' },
-                      { value: 'OpenTrench', label: 'OpenTrench' },
-                      { value: 'Protection', label: 'Protection' },
-                    ]}
-                    placeholder="All Construction Type"
-                  />
+                <div
+                  className="relative flex-1 min-w-0 sm:flex-none sm:w-44"
+                  ref={constTypeDropdownRef}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setConstTypeDropdownOpen((prev) => !prev)}
+                    className="w-full flex items-center justify-between px-3 py-2 text-sm bg-white border border-gray-300 rounded-md shadow-sm outline-none dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                  >
+                    <span className="truncate text-left">
+                      {CONST_TYPE_OPTIONS.every((o) =>
+                        selectedConstTypes.includes(o.value),
+                      )
+                        ? 'All Construction Type'
+                        : selectedConstTypes
+                            .map(
+                              (value) =>
+                                CONST_TYPE_OPTIONS.find(
+                                  (option) => option.value === value,
+                                )?.label ?? value,
+                            )
+                            .join(', ')}
+                    </span>
+                    <svg
+                      className="w-4 h-4 text-gray-400 flex-shrink-0 ml-1"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                  </button>
+                  {constTypeDropdownOpen && (
+                    <div className="absolute z-20 mt-1 w-full bg-white border border-gray-300 rounded-md shadow-lg dark:bg-gray-700 dark:border-gray-600">
+                      {CONST_TYPE_OPTIONS.map((option) => (
+                        <label
+                          key={option.value}
+                          className="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-600 dark:text-white"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedConstTypes.includes(option.value)}
+                            onChange={() => handleConstTypeToggle(option.value)}
+                            className="rounded border-gray-300"
+                          />
+                          {option.label}
+                        </label>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <div className="relative flex-1 min-w-0 sm:flex-none sm:w-36">
                   <SearchableSelect
