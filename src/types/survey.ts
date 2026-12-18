@@ -260,6 +260,7 @@ export interface Activity {
   endPitDoc: string | null;
   start_lgd_name: string;
   end_lgd_name: string;
+  construction_method?: string | null;
   registration_number: string;
   authorised_person: string;
   endPointCoordinates: string;

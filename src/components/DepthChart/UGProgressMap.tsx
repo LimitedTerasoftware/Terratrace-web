@@ -1492,7 +1492,15 @@ const ABD_LINK_DETAILS = {
   pia: 'Tera Software',
 };
 
-const buildAbdPayload = (markers: ProgressMarker[], events: Activity[]) => {
+const buildAbdPayload = (
+  markers: ProgressMarker[],
+  events: Activity[],
+  planningPlacemarks: ProcessedDesktopPlanning[],
+) => {
+  const eventsById = new Map(events.map((event) => [event.id, event]));
+  const linkEvent = events.find(
+    (event) => event.start_lgd_name || event.end_lgd_name,
+  );
   const DEPTH = markers
     .filter((marker) => marker.eventType === 'DEPTH')
     .sort(
@@ -1511,7 +1519,25 @@ const buildAbdPayload = (markers: ProgressMarker[], events: Activity[]) => {
       indexId,
       workType,
       depthMeters: depthMeters ?? null,
+      construction_method: eventsById.get(id)?.construction_method ?? null,
     }));
+
+  const desktopFpoi = planningPlacemarks
+    .filter(
+      (placemark) =>
+        placemark.category === 'Desktop: FPOI' && placemark.type === 'point',
+    )
+    .map((placemark) => {
+      const coords = placemark.coordinates as { lat: number; lng: number };
+      return {
+        id: placemark.id,
+        name: placemark.name,
+        lat: coords.lat,
+        lng: coords.lng,
+        lgdCode: placemark.lgdCode ?? null,
+        status: placemark.status ?? null,
+      };
+    });
 
   const jointChamberEvents = events.filter(
     (event) =>
@@ -1542,9 +1568,14 @@ const buildAbdPayload = (markers: ProgressMarker[], events: Activity[]) => {
     });
 
   return {
-    link: ABD_LINK_DETAILS,
+    link: {
+      ...ABD_LINK_DETAILS,
+      from: linkEvent?.start_lgd_name ?? null,
+      to: linkEvent?.end_lgd_name ?? null,
+    },
     DEPTH,
     OFC,
+    'Desktop: FPOI': desktopFpoi,
     ...(events.length > 0 && {
       codes: {
         st_code: events[0].state_code,
@@ -1570,8 +1601,9 @@ const getResponseErrorMessage = async (err: unknown, fallback: string) => {
 const AbdDownloadModal: React.FC<{
   markers: ProgressMarker[];
   events: Activity[];
+  planningPlacemarks: ProcessedDesktopPlanning[];
   onClose: () => void;
-}> = ({ markers, events, onClose }) => {
+}> = ({ markers, events, planningPlacemarks, onClose }) => {
   const [payloadFile, setPayloadFile] = useState<File | null>(null);
   const [shapeFile, setShapeFile] = useState<File | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -1586,7 +1618,7 @@ const AbdDownloadModal: React.FC<{
   ).length;
 
   const handleExportPayload = () => {
-    const payload = buildAbdPayload(markers, events);
+    const payload = buildAbdPayload(markers, events, planningPlacemarks);
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json',
     });
@@ -2028,6 +2060,7 @@ const UGProgressMap: React.FC = () => {
         <AbdDownloadModal
           markers={markers}
           events={events}
+          planningPlacemarks={planningPlacemarks}
           onClose={() => setShowAbdModal(false)}
         />
       )}
