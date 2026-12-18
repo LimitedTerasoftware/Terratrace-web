@@ -9,6 +9,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import TricadIcon from '../../images/logo/favicon.png';
 import { getAuthHeaders, isAdminUser } from '../../utils/accessControl';
+import { setProgressMapIdParams } from '../../utils/progressMapIds';
 import SearchableSelect from '../Forms/SearchableSelect';
 
 interface VendorBreakdown {
@@ -466,10 +467,7 @@ const AcceptedLinks: React.FC<AcceptedLinksProps> = ({
       }
 
       const params = new URLSearchParams();
-      params.set('survey_ids', surveyIds.join(','));
-      if (ofcSurveyIds.length > 0) {
-        params.set('ofc_survey_ids', ofcSurveyIds.join(','));
-      }
+      setProgressMapIdParams(params, { surveyIds, ofcSurveyIds });
       if (row.state_id) params.set('selectedState', String(row.state_id));
       if (row.district_id) params.set('selectedDistrict', String(row.district_id));
       if (row.block_id) params.set('selectedBlock', String(row.block_id));

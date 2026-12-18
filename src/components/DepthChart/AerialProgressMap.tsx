@@ -11,6 +11,11 @@ import type {
   ProcessedDesktopPlanning,
 } from '../../types/kmz';
 import { processDesktopPlanningData } from '../SmartInventory/PlaceMark';
+import {
+  chunkArray,
+  loadProgressMapIds,
+  SURVEY_ID_BATCH_SIZE,
+} from '../../utils/progressMapIds';
 import { DESKTOP_PLANNING_CATEGORIES } from './UGProgressMap';
 
 // Hidden by default, same as UGProgressMap.
@@ -1304,7 +1309,11 @@ const AerialProgressMap: React.FC = () => {
   const [searchParams] = useSearchParams();
 
   const surveyIds = useMemo(
-    () => parseSurveyIdsParam(searchParams.get('survey_ids')),
+    () => {
+      const stored = loadProgressMapIds(searchParams.get('ids_key'));
+      if (stored && stored.surveyIds.length > 0) return stored.surveyIds;
+      return parseSurveyIdsParam(searchParams.get('survey_ids'));
+    },
     [searchParams],
   );
   const surveyIdsKey = surveyIds.join(',');
@@ -1421,14 +1430,26 @@ const AerialProgressMap: React.FC = () => {
       try {
         setLoading(true);
         setError(null);
-        const response = await axios.get(`${TraceBASEURL}/get-pole-stringing`, {
-          params: { survey_ids: surveyIdsKey },
-        });
+        // Split into batches so each GET stays under URL length limits.
+        const responses = await Promise.all(
+          chunkArray(surveyIdsKey.split(','), SURVEY_ID_BATCH_SIZE).map(
+            (batch) =>
+              axios.get(`${TraceBASEURL}/get-pole-stringing`, {
+                params: { survey_ids: batch.join(',') },
+              }),
+          ),
+        );
 
         if (!mounted) return;
-        if (response.status === 200 || response.status === 201) {
-          const raw = response.data?.data ?? [];
-          setRecords(Array.isArray(raw) ? raw : Object.values(raw).flat());
+        if (responses.every((r) => r.status === 200 || r.status === 201)) {
+          setRecords(
+            responses.flatMap((response) => {
+              const raw = response.data?.data ?? [];
+              return (
+                Array.isArray(raw) ? raw : Object.values(raw).flat()
+              ) as PoleString[];
+            }),
+          );
         } else {
           setError('Error occurred while loading progress data.');
           setRecords([]);

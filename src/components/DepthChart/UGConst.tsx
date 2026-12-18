@@ -10,6 +10,7 @@ import { AddConstModal } from './AddConstModal';
 import { UpdateConstModal } from './UpdateConstModal';
 import { EditLinkModal } from './EditLinkModal';
 import { getAuthHeaders, getUser, isAdminUser, isIEUser } from '../../utils/accessControl';
+import { setProgressMapIdParams } from '../../utils/progressMapIds';
 import { ToastContainer, toast } from 'react-toastify';
 
 interface ReportProps {
@@ -336,16 +337,16 @@ const Report: React.FC<ReportProps> = ({
     rows: { id: number; workType?: string | null }[],
   ) => {
     const params = new URLSearchParams();
-    params.set('survey_ids', rows.map((row) => row.id).join(','));
-
-    if (Data.constType !== 'Aerial') {
-      const ofcSurveyIds = rows
-        .filter((row) => row.workType == 'OFC Blowing/ JointChamber')
-        .map((row) => row.id);
-      if (ofcSurveyIds.length > 0) {
-        params.set('ofc_survey_ids', ofcSurveyIds.join(','));
-      }
-    }
+    const ofcSurveyIds =
+      Data.constType !== 'Aerial'
+        ? rows
+            .filter((row) => row.workType == 'OFC Blowing/ JointChamber')
+            .map((row) => row.id)
+        : [];
+    setProgressMapIdParams(params, {
+      surveyIds: rows.map((row) => row.id),
+      ofcSurveyIds,
+    });
 
     if (Data.selectedState) params.set('selectedState', Data.selectedState);
     if (Data.selectedDistrict)

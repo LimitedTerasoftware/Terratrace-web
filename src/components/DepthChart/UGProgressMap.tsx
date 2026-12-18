@@ -11,6 +11,11 @@ import type {
   ProcessedDesktopPlanning,
 } from '../../types/kmz';
 import { processDesktopPlanningData } from '../SmartInventory/PlaceMark';
+import {
+  chunkArray,
+  loadProgressMapIds,
+  SURVEY_ID_BATCH_SIZE,
+} from '../../utils/progressMapIds';
 
 const TraceBASEURL = import.meta.env.VITE_TraceAPI_URL;
 
@@ -1727,11 +1732,17 @@ const UGProgressMap: React.FC = () => {
   const [searchParams] = useSearchParams();
   const state = (location.state || {}) as ProgressMapLocationState;
 
+  const storedIds = useMemo(
+    () => loadProgressMapIds(searchParams.get('ids_key')),
+    [searchParams],
+  );
+
   const surveyIds = useMemo(() => {
+    if (storedIds && storedIds.surveyIds.length > 0) return storedIds.surveyIds;
     const fromQuery = parseSurveyIdsParam(searchParams.get('survey_ids'));
     if (fromQuery.length > 0) return fromQuery;
     return parseSurveyIds(state.surveyIds ?? state.row);
-  }, [searchParams, state.row, state.surveyIds]);
+  }, [searchParams, storedIds, state.row, state.surveyIds]);
 
   const selectedState =
     searchParams.get('selectedState') ?? state.selectedState ?? '';
@@ -1742,10 +1753,11 @@ const UGProgressMap: React.FC = () => {
   const surveyIdsKey = surveyIds.join(',');
 
   const ofcSurveyIds = useMemo(() => {
+    if (storedIds) return new Set<number>(storedIds.ofcSurveyIds ?? []);
     const fromQuery = parseSurveyIdsParam(searchParams.get('ofc_survey_ids'));
     if (fromQuery.length > 0) return new Set(fromQuery);
     return new Set(parseSurveyIds(state.ofcSurveyIds));
-  }, [searchParams, state.ofcSurveyIds]);
+  }, [searchParams, storedIds, state.ofcSurveyIds]);
 
   const [events, setEvents] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1785,13 +1797,19 @@ const UGProgressMap: React.FC = () => {
       try {
         setLoading(true);
         setError(null);
-        const response = await axios.get(`${TraceBASEURL}/construction-forms`, {
-          params: { survey_ids: surveyIdsKey },
-        });
+        // Split into batches so each GET stays under URL length limits.
+        const responses = await Promise.all(
+          chunkArray(surveyIdsKey.split(','), SURVEY_ID_BATCH_SIZE).map(
+            (batch) =>
+              axios.get(`${TraceBASEURL}/construction-forms`, {
+                params: { survey_ids: batch.join(',') },
+              }),
+          ),
+        );
 
         if (!mounted) return;
-        if (response.status === 200 || response.status === 201) {
-          setEvents(response.data?.data ?? []);
+        if (responses.every((r) => r.status === 200 || r.status === 201)) {
+          setEvents(responses.flatMap((r) => r.data?.data ?? []));
         } else {
           setError('Error occurred while loading progress data.');
           setEvents([]);
