@@ -33,6 +33,14 @@ export const DESKTOP_PLANNING_CATEGORIES = [
   'Desktop: Incremental Cable',
 ];
 
+// Planning layers left unchecked in the legend (and hidden on the map) on load.
+const DEFAULT_HIDDEN_PLANNING_CATEGORIES = [
+  'Desktop : Offset Cable',
+  'Desktop: ROUTEINDICATOR',
+  'Desktop: SJC',
+  'Desktop: BJC',
+];
+
 interface ProgressMapLocationState {
   row?: number | number[];
   surveyIds?: number[];
@@ -50,7 +58,7 @@ interface ProgressMarker {
   surveyId: number;
   indexId: number;
   workType: string | null;
-  /** Set for DEPTH markers — sent in the DEPTH array of the final shape payload */
+  /** Set for DEPTH / STARTPIT / ENDPIT markers — sent in those arrays of the final shape payload */
   depthMeters?: string | null;
   /** Set for joint chamber point markers (pointA/B/C) — the id of the parent JOINTCHAMBER Activity */
   parentId?: number;
@@ -296,7 +304,8 @@ const buildMarkers = (
           surveyId: event.survey_id,
           indexId: event.order_index,
           workType: event.work_type?.trim() || null,
-          ...(event.eventType === 'DEPTH' && {
+          // DEPTH, STARTPIT and ENDPIT all carry the same keys in the payloads.
+          ...(CONNECT_EVENT_TYPES.has(event.eventType) && {
             depthMeters: event.depthMeters ?? null,
           }),
         });
@@ -712,7 +721,7 @@ const UGProgressMapComp: React.FC<UGProgressMapCompProps> = ({
   const [downloadingShape, setDownloadingShape] = useState(false);
 
   // Builds { <legend key>: [...items] } for every layer checked in the legend.
-  // Construction path is sent as separate DEPTH / STARTPIT / ENDPIT arrays;
+  // Construction path is sent as the DEPTH array (no STARTPIT / ENDPIT);
   // integrated GPs are intentionally excluded.
   const buildFinalShapePayload = () => {
     const payload: Record<string, unknown[]> = {};
@@ -756,21 +765,21 @@ const UGProgressMapComp: React.FC<UGProgressMapCompProps> = ({
       });
 
     if (showConstructionPath) {
-      CONNECT_EVENT_TYPES.forEach((eventType) => {
-        payload[eventType] = markers
-          .filter(
-            (marker) =>
-              marker.eventType === eventType &&
-              !ofcSurveyIds.has(marker.surveyId),
-          )
-          .sort(
-            (a, b) =>
-              a.surveyId - b.surveyId ||
-              (a.indexId ?? Number.MAX_SAFE_INTEGER) -
-                (b.indexId ?? Number.MAX_SAFE_INTEGER) ||
-              a.id - b.id,
-          );
-      });
+      // Only DEPTH goes to /download-final-shape; STARTPIT / ENDPIT are sent
+      // in the ABD payload only.
+      payload.DEPTH = markers
+        .filter(
+          (marker) =>
+            marker.eventType === 'DEPTH' &&
+            !ofcSurveyIds.has(marker.surveyId),
+        )
+        .sort(
+          (a, b) =>
+            a.surveyId - b.surveyId ||
+            (a.indexId ?? Number.MAX_SAFE_INTEGER) -
+              (b.indexId ?? Number.MAX_SAFE_INTEGER) ||
+            a.id - b.id,
+        );
     }
 
     markers
@@ -1486,7 +1495,7 @@ const parseOfcDetails = (data: unknown) => {
   return null;
 };
 
-// ABD payload only carries DEPTH and OFC events; every other event type is ignored.
+// ABD payload carries DEPTH, STARTPIT, ENDPIT and OFC events (plus Desktop FPOI); other event types are ignored.
 const ABD_LINK_DETAILS = {
   package: '9/ WEST BENGAL',
   pia: 'Tera Software',
@@ -1501,26 +1510,32 @@ const buildAbdPayload = (
   const linkEvent = events.find(
     (event) => event.start_lgd_name || event.end_lgd_name,
   );
-  const DEPTH = markers
-    .filter((marker) => marker.eventType === 'DEPTH')
-    .sort(
-      (a, b) =>
-        a.surveyId - b.surveyId ||
-        (a.indexId ?? Number.MAX_SAFE_INTEGER) -
-          (b.indexId ?? Number.MAX_SAFE_INTEGER) ||
-        a.id - b.id,
-    )
-    .map(({ id, lat, lng, eventType, surveyId, indexId, workType, depthMeters }) => ({
-      id,
-      lat,
-      lng,
-      eventType,
-      surveyId,
-      indexId,
-      workType,
-      depthMeters: depthMeters ?? null,
-      construction_method: eventsById.get(id)?.construction_method ?? null,
-    }));
+  // DEPTH, STARTPIT and ENDPIT are sent as separate arrays with the same keys.
+  const buildPathEvents = (eventType: string) =>
+    markers
+      .filter((marker) => marker.eventType === eventType)
+      .sort(
+        (a, b) =>
+          a.surveyId - b.surveyId ||
+          (a.indexId ?? Number.MAX_SAFE_INTEGER) -
+            (b.indexId ?? Number.MAX_SAFE_INTEGER) ||
+          a.id - b.id,
+      )
+      .map(({ id, lat, lng, eventType, surveyId, indexId, workType, depthMeters }) => ({
+        id,
+        lat,
+        lng,
+        eventType,
+        surveyId,
+        indexId,
+        workType,
+        depthMeters: depthMeters ?? null,
+        construction_method: eventsById.get(id)?.construction_method ?? null,
+      }));
+
+  const DEPTH = buildPathEvents('DEPTH');
+  const STARTPIT = buildPathEvents('STARTPIT');
+  const ENDPIT = buildPathEvents('ENDPIT');
 
   const desktopFpoi = planningPlacemarks
     .filter(
@@ -1574,6 +1589,8 @@ const buildAbdPayload = (
       to: linkEvent?.end_lgd_name ?? null,
     },
     DEPTH,
+    STARTPIT,
+    ENDPIT,
     OFC,
     'Desktop: FPOI': desktopFpoi,
     ...(events.length > 0 && {
@@ -1613,6 +1630,9 @@ const AbdDownloadModal: React.FC<{
   } | null>(null);
 
   const depthCount = markers.filter((m) => m.eventType === 'DEPTH').length;
+  const pitCount = markers.filter(
+    (m) => m.eventType === 'STARTPIT' || m.eventType === 'ENDPIT',
+  ).length;
   const ofcCount = events.filter(
     (e) => e.status === 0 && e.eventType === 'OFC',
   ).length;
@@ -1698,7 +1718,7 @@ const AbdDownloadModal: React.FC<{
             Step 1: Export Payload
           </h3>
           <p className="mt-1 text-xs text-gray-500">
-            {depthCount} DEPTH | {ofcCount} OFC events
+            {depthCount} DEPTH | {pitCount} PIT | {ofcCount} OFC events
           </p>
           <button
             onClick={handleExportPayload}
@@ -1900,7 +1920,8 @@ const UGProgressMap: React.FC = () => {
               filteredCategories
                 .filter((category) => category.visible)
                 .filter(
-                  (category) => category.name !== 'Desktop : Offset Cable',
+                  (category) =>
+                    !DEFAULT_HIDDEN_PLANNING_CATEGORIES.includes(category.name),
                 )
                 .map((category) => category.id),
             ),
