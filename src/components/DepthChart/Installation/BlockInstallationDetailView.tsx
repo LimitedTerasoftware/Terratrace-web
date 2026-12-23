@@ -201,18 +201,37 @@ const BlockInstallationDetailView = () => {
     </div>
   );
 
+  const isVideoPath = (value: string) =>
+    /\.(mp4|mov|webm|mkv|3gp|avi)(\?|$)/i.test(value);
+
+  const VideoPlayer = ({ src }: { src: string }) => (
+    <video
+      src={src.startsWith('http') ? src : `${baseUrl}${src}`}
+      controls
+      className="mt-2 w-48 h-32 rounded-lg border border-gray-200 bg-black"
+    />
+  );
+
   const MultiImageDisplay = ({ photos, title }: { photos: string[] | string; title: string }) => {
     let photoArray: string[] = [];
-    
-    if (Array.isArray(photos)) {
-      photoArray = photos;
-    } else {
+    let video: string | null = null;
+
+    let parsed: any = photos;
+    if (typeof photos === 'string') {
       try {
-        const parsed = JSON.parse(photos);
-        photoArray = Array.isArray(parsed) ? parsed : [parsed];
+        parsed = JSON.parse(photos);
       } catch (err) {
-        photoArray = [photos];
+        parsed = photos;
       }
+    }
+    if (Array.isArray(parsed)) {
+      photoArray = parsed;
+    } else if (parsed && typeof parsed === 'object') {
+      // New shape: { photos: [...], video: "..." }
+      photoArray = Array.isArray(parsed.photos) ? parsed.photos : [];
+      video = parsed.video || null;
+    } else if (parsed) {
+      photoArray = [parsed];
     }
 
     return (
@@ -238,6 +257,12 @@ const BlockInstallationDetailView = () => {
             </div>
           ))}
         </div>
+        {video && (
+          <div>
+            <h4 className="text-xs font-medium text-gray-600 mt-3">Video</h4>
+            <VideoPlayer src={video} />
+          </div>
+        )}
       </div>
     );
   };
@@ -304,6 +329,11 @@ const BlockInstallationDetailView = () => {
     return <span className="font-medium">{value.join(', ') || 'N/A'}</span>;
   }
   
+  // Handle video paths
+  if (typeof value === 'string' && isVideoPath(value)) {
+    return <VideoPlayer src={value} />;
+  }
+
   // Handle image paths
   if (typeof value === 'string' && (
     value.includes('.jpg') || 

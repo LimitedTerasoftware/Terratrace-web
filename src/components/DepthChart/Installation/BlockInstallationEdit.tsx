@@ -47,6 +47,7 @@ interface BlockInstallationData {
 }
 
 interface SmartRackItem {
+  video?: string;
   make: string;
   type: string;
   photo: string;
@@ -54,6 +55,7 @@ interface SmartRackItem {
 }
 
 interface EquipmentItem {
+  video?: string;
   make: string;
   type: string;
   model: string;
@@ -66,6 +68,7 @@ interface EquipmentItem {
 }
 
 interface RfmsItem {
+  video?: string;
   count: string;
   make: string;
   photo: string;
@@ -80,6 +83,7 @@ interface ContactInfo {
 }
 
 interface SFPItem {
+  video?: string;
   make: string;
   serial_no: string;
   count: string;
@@ -89,6 +93,65 @@ interface SFPItem {
 const BASEURL = import.meta.env.VITE_TraceAPI_URL;
 const ImgbaseUrl = import.meta.env.VITE_Image_URL;
 const VitBASEURL = import.meta.env.VITE_API_BASE;
+
+// A newly picked (not yet uploaded) video is held as a blob: URL until save.
+const isLocalVideo = (value?: string) => !!value && value.startsWith('blob:');
+
+const VideoField = ({
+  value,
+  onChange,
+  onPick,
+  label = 'Video',
+}: {
+  value?: string;
+  onChange: (value: string) => void;
+  onPick: (file: File) => string;
+  label?: string;
+}) => {
+  const inputRef = useRef<HTMLInputElement>(null);
+  return (
+    <div>
+      <label className="block text-sm font-medium text-gray-700 mb-1">
+        {label}
+      </label>
+      {value ? (
+        <div className="relative mb-2">
+          <video
+            src={isLocalVideo(value) ? value : `${ImgbaseUrl}/${value}`}
+            controls
+            className="h-32 w-full rounded-md border border-gray-200 bg-black"
+          />
+          <button
+            type="button"
+            onClick={() => onChange('')}
+            className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full hover:bg-red-600"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      ) : null}
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm text-gray-600 hover:bg-gray-50 flex items-center justify-center gap-2"
+      >
+        <Upload className="h-4 w-4" />
+        {value ? 'Change Video' : 'Upload Video'}
+      </button>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="video/*"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) onChange(onPick(file));
+          e.target.value = '';
+        }}
+      />
+    </div>
+  );
+};
 
 const BlockInstallationEdit = () => {
   const [loading, setLoading] = useState<boolean>(true);
@@ -165,6 +228,26 @@ const BlockInstallationEdit = () => {
   const isDataUrl = (str: string): boolean => {
     return str.startsWith('data:image/');
   };
+
+  // Video files picked in this session, keyed by their blob: preview URL.
+  const pendingVideos = useRef<Map<string, File>>(new Map());
+  const pickVideo = (file: File) => {
+    const url = URL.createObjectURL(file);
+    pendingVideos.current.set(url, file);
+    return url;
+  };
+  const setItemVideo = <T extends { video?: string }>(
+    setter: React.Dispatch<React.SetStateAction<T[]>>,
+    index: number,
+    value: string,
+  ) => {
+    setter((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, video: value } : item)),
+    );
+  };
+  const [fiberEntryVideo, setFiberEntryVideo] = useState<string>('');
+  // fiber_entry is either a plain photo array (old) or { photos, video } (new).
+  const [fiberEntryIsObject, setFiberEntryIsObject] = useState(false);
 
   const fetchInstallationData = async () => {
     try {
@@ -266,7 +349,15 @@ const BlockInstallationEdit = () => {
           typeof data.fiber_entry === 'string'
             ? JSON.parse(data.fiber_entry)
             : data.fiber_entry;
-        setFiberEntryPhotos(Array.isArray(parsed) ? parsed : [parsed]);
+        if (Array.isArray(parsed)) {
+          setFiberEntryPhotos(parsed);
+        } else if (parsed && typeof parsed === 'object') {
+          setFiberEntryIsObject(true);
+          setFiberEntryPhotos(Array.isArray(parsed.photos) ? parsed.photos : []);
+          setFiberEntryVideo(parsed.video || '');
+        } else {
+          setFiberEntryPhotos([parsed]);
+        }
       }
 
       // Splicing Photos
@@ -369,6 +460,19 @@ const BlockInstallationEdit = () => {
       console.error('Upload error:', error);
       throw error;
     }
+  };
+
+  const uploadVideosToServer = async (files: File[]): Promise<string[]> => {
+    if (files.length === 0) return [];
+    const formData = new FormData();
+    files.forEach((file) => formData.append('videos[]', file));
+    const response = await fetch(`${VitBASEURL}/upload-image`, {
+      method: 'POST',
+      body: formData,
+    });
+    if (!response.ok) throw new Error('Video upload failed');
+    const data = await response.json();
+    return data.data?.videos || [];
   };
 
   const handleSave = async () => {
@@ -500,14 +604,36 @@ const BlockInstallationEdit = () => {
       };
   
 
-      const finalSmartRack = await processSmartRackPhotos();
-      const finalFdmsShelf = await processFdmsPhotos(fdmsShelf);
-      const finalIpMplsRouter = await processEquipmentPhotos(ipMplsRouter);
-      const finalRfms = await processRfmsPhotos(rfms);
-      const finalSFP10G = await processSFPPhotos(sfp10g);
-      const finalSFP1G = await processSFPPhotos(sfp1g);
-      const finalSFP100G = await processSFPPhotos(sfp100g);
-      const finalfwdm = await processRfmsPhotos(fwdm);
+      // Upload a video picked in this session and return its server path.
+      const resolveVideo = async (value?: string) => {
+        if (!isLocalVideo(value)) return value;
+        const file = pendingVideos.current.get(value as string);
+        if (!file) return '';
+        const uploaded = await uploadVideosToServer([file]);
+        return uploaded[0] || '';
+      };
+      const processVideos = async <T extends { video?: string }>(
+        items: T[],
+      ) => {
+        const results: T[] = [];
+        for (const item of items) {
+          results.push(
+            item.video !== undefined
+              ? { ...item, video: await resolveVideo(item.video) }
+              : item,
+          );
+        }
+        return results;
+      };
+
+      const finalSmartRack = await processVideos(await processSmartRackPhotos());
+      const finalFdmsShelf = await processVideos(await processFdmsPhotos(fdmsShelf));
+      const finalIpMplsRouter = await processVideos(await processEquipmentPhotos(ipMplsRouter));
+      const finalRfms = await processVideos(await processRfmsPhotos(rfms));
+      const finalSFP10G = await processVideos(await processSFPPhotos(sfp10g));
+      const finalSFP1G = await processVideos(await processSFPPhotos(sfp1g));
+      const finalSFP100G = await processVideos(await processSFPPhotos(sfp100g));
+      const finalfwdm = await processVideos(await processRfmsPhotos(fwdm));
       
 
       // Process Fiber Entry and Splicing Photos
@@ -524,7 +650,14 @@ const BlockInstallationEdit = () => {
         return results;
       };
 
-      const finalFiberEntry = await processPhotoArray(fiberEntryPhotos);
+      const finalFiberEntryPhotos = await processPhotoArray(fiberEntryPhotos);
+      const finalFiberEntry =
+        fiberEntryIsObject || fiberEntryVideo
+          ? {
+              photos: finalFiberEntryPhotos,
+              video: (await resolveVideo(fiberEntryVideo)) || '',
+            }
+          : finalFiberEntryPhotos;
       const finalSplicing = await processPhotoArray(splicingPhotos);
       const finalElectricalWiring = await processPhotoArray(
               electricalWiringPhotos,
@@ -1521,6 +1654,12 @@ const BlockInstallationEdit = () => {
                             {item.photo ? 'Change Photo' : 'Upload Photo'}
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setSmartRack, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -1711,6 +1850,12 @@ const BlockInstallationEdit = () => {
                             )}
                           </div>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setFdmsShelf, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -1881,6 +2026,12 @@ const BlockInstallationEdit = () => {
                             {item.photo ? 'Change Photo' : 'Upload Photo'}
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setIpMplsRouter, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -2033,6 +2184,12 @@ const BlockInstallationEdit = () => {
                             {item.photo ? 'Change Photo' : 'Upload Photo'}
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setRfms, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -2184,6 +2341,12 @@ const BlockInstallationEdit = () => {
                             {item.photo ? 'Change Photo' : 'Upload Photo'}
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setfwdm, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -2332,6 +2495,12 @@ const BlockInstallationEdit = () => {
                             {item.photo ? 'Change Photo' : 'Upload Photo'}
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setSfp10g, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -2479,6 +2648,12 @@ const BlockInstallationEdit = () => {
                             {item.photo ? 'Change Photo' : 'Upload Photo'}
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setSfp1g, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -2626,6 +2801,12 @@ const BlockInstallationEdit = () => {
                             {item.photo ? 'Change Photo' : 'Upload Photo'}
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setSfp100g, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -2686,6 +2867,15 @@ const BlockInstallationEdit = () => {
                   ))}
                 </div>
               )}
+
+              <div className="mt-4 max-w-sm">
+                <VideoField
+                  label="Fiber Entry Video"
+                  value={fiberEntryVideo}
+                  onPick={pickVideo}
+                  onChange={setFiberEntryVideo}
+                />
+              </div>
             </div>
 
             {/* Splicing Photos Section */}

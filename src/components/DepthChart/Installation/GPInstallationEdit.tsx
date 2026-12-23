@@ -55,6 +55,7 @@ interface GPInstallationData {
 }
 
 interface SmartRackItem {
+  video?: string;
   type: string;
   photo: string;
   make: string;
@@ -62,6 +63,7 @@ interface SmartRackItem {
 }
 
 interface EquipmentItem {
+  video?: string;
   make: string;
   type: string;
   model: string;
@@ -74,6 +76,7 @@ interface EquipmentItem {
 }
 
 interface PowerSystemItem {
+  video?: string;
   make: string;
   photo: string[];
   serial_no: string;
@@ -83,6 +86,7 @@ interface PowerSystemItem {
   ups_sno?: string;
 }
 interface earthpitItem {
+  video?: string;
   capacity: string;
   latitude: string;
   longitude: string;
@@ -90,6 +94,7 @@ interface earthpitItem {
 }
 
 interface ElectricityMeterItem {
+  video?: string;
   meter_no: string;
   photo: string;
 }
@@ -101,6 +106,7 @@ interface ContactInfo {
 }
 
 interface SFPItem {
+  video?: string;
   make: string;
   serial_no: string;
   count: string;
@@ -113,6 +119,7 @@ interface RFMSFiltersItem {
     make: string;
     photo: string;
     serial: string;
+    video?: string;
   };
 }
 
@@ -133,6 +140,65 @@ const emptyExtraSfp = (): Record<ExtraSfpKey, SFPItem[]> => ({
 const BASEURL = import.meta.env.VITE_TraceAPI_URL;
 const ViteBASEURL = import.meta.env.VITE_API_BASE;
 const ImgbaseUrl = import.meta.env.VITE_Image_URL;
+
+// A newly picked (not yet uploaded) video is held as a blob: URL until save.
+const isLocalVideo = (value?: string) => !!value && value.startsWith('blob:');
+
+const VideoField = ({
+  value,
+  onChange,
+  onPick,
+  label = 'Video',
+}: {
+  value?: string;
+  onChange: (value: string) => void;
+  onPick: (file: File) => string;
+  label?: string;
+}) => {
+  const inputRef = useRef<HTMLInputElement>(null);
+  return (
+    <div>
+      <label className="block text-sm font-medium text-gray-700 mb-1">
+        {label}
+      </label>
+      {value ? (
+        <div className="relative mb-2">
+          <video
+            src={isLocalVideo(value) ? value : `${ImgbaseUrl}/${value}`}
+            controls
+            className="h-32 w-full rounded-md border border-gray-200 bg-black"
+          />
+          <button
+            type="button"
+            onClick={() => onChange('')}
+            className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full hover:bg-red-600"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      ) : null}
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm text-gray-600 hover:bg-gray-50 flex items-center justify-center gap-2"
+      >
+        <Upload className="h-4 w-4" />
+        {value ? 'Change Video' : 'Upload Video'}
+      </button>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="video/*"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) onChange(onPick(file));
+          e.target.value = '';
+        }}
+      />
+    </div>
+  );
+};
 
 const GPInstallationEdit = () => {
   const [loading, setLoading] = useState<boolean>(true);
@@ -179,6 +245,23 @@ const GPInstallationEdit = () => {
     type: string;
     index: number;
   } | null>(null);
+
+  // Video files picked in this session, keyed by their blob: preview URL.
+  const pendingVideos = useRef<Map<string, File>>(new Map());
+  const pickVideo = (file: File) => {
+    const url = URL.createObjectURL(file);
+    pendingVideos.current.set(url, file);
+    return url;
+  };
+  const setItemVideo = <T extends { video?: string }>(
+    setter: React.Dispatch<React.SetStateAction<T[]>>,
+    index: number,
+    value: string,
+  ) => {
+    setter((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, video: value } : item)),
+    );
+  };
 
   // Form state - Basic Information
   const [stateCode, setStateCode] = useState<string>('');
@@ -374,6 +457,7 @@ const GPInstallationEdit = () => {
           latitude: item?.latitude ?? '',
           longitude: item?.longitude ?? '',
           photo: item?.photo ?? '',
+          ...(item?.video !== undefined ? { video: item.video } : {}),
         })),
       );
     }
@@ -385,6 +469,7 @@ const GPInstallationEdit = () => {
       setElectricityMeter({
         meter_no: item?.meter_no || '',
         photo: item?.photo || '',
+        ...(item?.video !== undefined ? { video: item.video } : {}),
       });
     }
 
@@ -403,6 +488,19 @@ const GPInstallationEdit = () => {
   useEffect(() => {
     fetchInstallationData();
   }, [id]);
+
+  const uploadVideosToServer = async (files: File[]): Promise<string[]> => {
+    if (files.length === 0) return [];
+    const formData = new FormData();
+    files.forEach((file) => formData.append('videos[]', file));
+    const response = await fetch(`${ViteBASEURL}/upload-image`, {
+      method: 'POST',
+      body: formData,
+    });
+    if (!response.ok) throw new Error('Video upload failed');
+    const data = await response.json();
+    return data.data?.videos || [];
+  };
 
   const handleSave = async () => {
     try {
@@ -556,28 +654,60 @@ const GPInstallationEdit = () => {
         return results;
       };
 
-      const finalSmartRack = await processSmartRackPhotos(smartRack);
-      const finalFdmsShelf = await processFdmsPhotos(fdmsShelf);
-      const finalSFP10G = await processSFPPhotos(sfp10g);
-      const finalSFP1G = await processSFPPhotos(sfp1g);
-      const finalSFP100G = await processSFPPhotos(sfp100g);
+      // Upload a video picked in this session and return its server path.
+      const resolveVideo = async (value?: string) => {
+        if (!isLocalVideo(value)) return value;
+        const file = pendingVideos.current.get(value as string);
+        if (!file) return '';
+        const uploaded = await uploadVideosToServer([file]);
+        return uploaded[0] || '';
+      };
+      const processVideos = async <T extends { video?: string }>(
+        items: T[],
+      ) => {
+        const results: T[] = [];
+        for (const item of items) {
+          results.push(
+            item.video !== undefined
+              ? { ...item, video: await resolveVideo(item.video) }
+              : item,
+          );
+        }
+        return results;
+      };
+
+      const finalSmartRack = await processVideos(await processSmartRackPhotos(smartRack));
+      const finalFdmsShelf = await processVideos(await processFdmsPhotos(fdmsShelf));
+      const finalSFP10G = await processVideos(await processSFPPhotos(sfp10g));
+      const finalSFP1G = await processVideos(await processSFPPhotos(sfp1g));
+      const finalSFP100G = await processVideos(await processSFPPhotos(sfp100g));
       const finalExtraSfp = emptyExtraSfp();
       for (const { key } of EXTRA_SFP_FIELDS) {
-        finalExtraSfp[key] = await processSFPPhotos(extraSfp[key]);
+        finalExtraSfp[key] = await processVideos(await processSFPPhotos(extraSfp[key]));
       }
 
-      const finalPowerSystemWithMppt =
-        await processEquipmentPhotos(powerSystemWithMppt);
-      const finalPowerSystemWithoutMppt = await processEquipmentPhotos(
-        powerSystemWithoutMppt,
+      const finalPowerSystemWithMppt = await processVideos(
+        await processEquipmentPhotos(powerSystemWithMppt),
       );
-      const finalMpptSolar1kw = await processEquipmentPhotos(mpptSolar1kw);
-      const finalIpMplsRouter = await processSmartRackPhotos(ipMplsRouter);
-      const finalEarthpit = await ProcessEarthpitPhoto(earthpit);
-      const finalRfmsFilters = await processRfmsFiltersPhotos(rfmsFilters);
+      const finalPowerSystemWithoutMppt = await processVideos(
+        await processEquipmentPhotos(powerSystemWithoutMppt),
+      );
+      const finalMpptSolar1kw = await processVideos(
+        await processEquipmentPhotos(mpptSolar1kw),
+      );
+      const finalIpMplsRouter = await processVideos(await processSmartRackPhotos(ipMplsRouter));
+      const finalEarthpit = await processVideos(await ProcessEarthpitPhoto(earthpit));
+      const finalRfmsFilters: RFMSFiltersItem[] = [];
+      for (const item of await processRfmsFiltersPhotos(rfmsFilters)) {
+        finalRfmsFilters.push(
+          item.data?.video !== undefined
+            ? { ...item, data: { ...item.data, video: (await resolveVideo(item.data.video)) || '' } }
+            : item,
+        );
+      }
 
       let finalElectricityMeter: ElectricityMeterItem | null = null;
-      if (electricityMeter.meter_no || electricityMeter.photo) {
+      if (electricityMeter.meter_no || electricityMeter.photo || electricityMeter.video) {
         let meterPhoto = electricityMeter.photo;
         if (meterPhoto && isDataUrl(meterPhoto)) {
           const uploadedUrls = await uploadImagesToServer([meterPhoto]);
@@ -586,6 +716,9 @@ const GPInstallationEdit = () => {
         finalElectricityMeter = {
           meter_no: electricityMeter.meter_no,
           photo: meterPhoto,
+          ...(electricityMeter.video !== undefined
+            ? { video: (await resolveVideo(electricityMeter.video)) || '' }
+            : {}),
         };
       }
 
@@ -1830,6 +1963,12 @@ const GPInstallationEdit = () => {
                             {item.photo ? 'Change Photo' : 'Upload Photo'}
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setSmartRack, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -2018,6 +2157,12 @@ const GPInstallationEdit = () => {
                             )}
                           </div>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setFdmsShelf, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -2167,6 +2312,12 @@ const GPInstallationEdit = () => {
                             {item.photo ? 'Change Photo' : 'Upload Photo'}
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setIpMplsRouter, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -2315,6 +2466,12 @@ const GPInstallationEdit = () => {
                             {item.photo ? 'Change Photo' : 'Upload Photo'}
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setSfp10g, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -2462,6 +2619,12 @@ const GPInstallationEdit = () => {
                             {item.photo ? 'Change Photo' : 'Upload Photo'}
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setSfp1g, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -2609,6 +2772,12 @@ const GPInstallationEdit = () => {
                             {item.photo ? 'Change Photo' : 'Upload Photo'}
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setSfp100g, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -2720,6 +2889,19 @@ const GPInstallationEdit = () => {
                               {item.photo ? 'Change Photo' : 'Upload Photo'}
                             </button>
                           </div>
+
+                          <VideoField
+                            value={item.video}
+                            onPick={pickVideo}
+                            onChange={(v) => 
+                              setExtraSfp((prev) => ({
+                                ...prev,
+                                [key]: prev[key].map((it, i) =>
+                                  i === index ? { ...it, video: v } : it,
+                                ),
+                              }))
+                            }
+                          />
                         </div>
                       </div>
                     ))}
@@ -2938,6 +3120,12 @@ const GPInstallationEdit = () => {
                             Add Photo
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setPowerSystemWithMppt, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -3157,6 +3345,12 @@ const GPInstallationEdit = () => {
                             Add Photo
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setPowerSystemWithoutMppt, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -3353,6 +3547,12 @@ const GPInstallationEdit = () => {
                             Add Photo
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setMpptSolar1kw, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -3503,6 +3703,12 @@ const GPInstallationEdit = () => {
                             {item.photo ? 'Change Photo' : 'Upload Photo'}
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.video}
+                          onPick={pickVideo}
+                          onChange={(v) => setItemVideo(setEarthpit, index, v)}
+                        />
                       </div>
                     </div>
                   ))}
@@ -3571,6 +3777,13 @@ const GPInstallationEdit = () => {
                       {electricityMeter.photo ? 'Change Photo' : 'Upload Photo'}
                     </button>
                   </div>
+                  <VideoField
+                    value={electricityMeter.video}
+                    onPick={pickVideo}
+                    onChange={(v) =>
+                      setElectricityMeter((prev) => ({ ...prev, video: v }))
+                    }
+                  />
                 </div>
               </div>
             </div>
@@ -3714,6 +3927,20 @@ const GPInstallationEdit = () => {
                             {item.data.photo ? 'Change Photo' : 'Upload Photo'}
                           </button>
                         </div>
+
+                        <VideoField
+                          value={item.data?.video}
+                          onPick={pickVideo}
+                          onChange={(v) =>
+                            setRfmsFilters((prev) =>
+                              prev.map((it, i) =>
+                                i === index
+                                  ? { ...it, data: { ...it.data, video: v } }
+                                  : it,
+                              ),
+                            )
+                          }
+                        />
                       </div>
                     </div>
                   ))}
