@@ -565,6 +565,10 @@ const MarkerDetailsPanel: React.FC<{
           <span className="text-gray-600">Survey ID:</span>
           <span className="font-medium">{event.survey_id}</span>
         </div>
+        <div className="flex justify-between">
+          <span className="text-gray-600">Event ID:</span>
+          <span className="font-medium">{event.id}</span>
+        </div>
        {event.start_lgd_name && event.end_lgd_name && (
           <div className="flex justify-between">
             <span className="text-gray-600">Link Name:</span>
@@ -1050,6 +1054,7 @@ const UGProgressMapComp: React.FC<UGProgressMapCompProps> = ({
               <div style="padding:4px 4px;font-size:13px;line-height:1.5">
                 <div style="font-weight:700;color:${style.color}">${escapeHtml(style.label)}</div>
                 <div>Survey ID: ${marker.surveyId}</div>
+                <div>Event ID: ${marker.parentId ?? marker.id}</div>
               </div>
             `);
             infoWindowRef.current?.open(map, eventMarker);
