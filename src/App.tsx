@@ -62,6 +62,7 @@ import AerialProgressMap from './components/DepthChart/AerialProgressMap';
 import Construction from './components/DepthChart/Construction';
 import AerialList from './components/DepthChart/AerialList';
 import InstallationPage from './components/DepthChart/Installation/Installation';
+import OTDRPage from './components/OTDR';
 import GPInstallationDetailView from './components/DepthChart/Installation/GPInstallationDetailView';
 import BlockInstallationDetailView from './components/DepthChart/Installation/BlockInstallationDetailView';
 import GPInstallationEdit from './components/DepthChart/Installation/GPInstallationEdit';
@@ -978,6 +979,17 @@ function App() {
                     <DefaultLayout>
                       <PageTitle title="Installation Data" />
                       <InstallationPage />
+                    </DefaultLayout>
+                  </>
+                }
+              />
+              <Route
+                path="/otdr"
+                element={
+                  <>
+                    <DefaultLayout>
+                      <PageTitle title="OTDR" />
+                      <OTDRPage />
                     </DefaultLayout>
                   </>
                 }

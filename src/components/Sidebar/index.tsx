@@ -63,6 +63,7 @@ import {
   ConstructionIcon,
   LayoutDashboard,
   IndianRupee,
+  Activity,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -1086,6 +1087,30 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar }) => {
                       );
                     }}
                   </SidebarLinkGroup>
+                )}
+
+                {/* OTDR */}
+                {(!viewOnly || installationAccess || viewExportUser || adminUser) && (
+                  <li>
+                    <NavLink
+                      to="/otdr"
+                      className={`
+                          flex items-center py-2 ${isOpen ? 'px-3 gap-4' : 'px-2 gap-0'} rounded-lg
+                          transition-colors duration-200 text-bodydark1
+                          ${
+                            pathname.startsWith('/otdr')
+                              ? 'bg-graydark dark:bg-meta-4'
+                              : 'hover:bg-graydark dark:hover:bg-meta-4'
+                          }
+                          ${!isOpen ? 'w-[44px] justify-center' : ''}
+                        `}
+                    >
+                      <div className="min-w-[20px] flex justify-center">
+                        <Activity className="w-5 h-5" />
+                      </div>
+                      {isOpen && <span className="whitespace-nowrap">OTDR</span>}
+                    </NavLink>
+                  </li>
                 )}
 
                 {!viewExportUser && (
